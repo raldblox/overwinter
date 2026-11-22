@@ -18,7 +18,8 @@
     "format:check": "prettier --check .",
     "service": "pnpm --filter @overwinter/service run dev",
     "agent": "pnpm --filter @overwinter/agent run start",
-    "demo": "tsx scripts/demo.ts"
+    "demo": "tsx scripts/demo.ts",
+    "brand": "tsx scripts/brand.ts"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
@@ -26,6 +27,7 @@
     "@types/node": "^24.19.2",
     "@x402/core": "2.31.0",
     "eslint": "^9.39.5",
+    "playwright-core": "1.56.1",
     "prettier": "^3.10.1",
     "tsx": "^4.23.15",
     "typescript": "~5.9.3",
