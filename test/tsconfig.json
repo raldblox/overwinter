@@ -4,5 +4,5 @@
     "rootDir": "..",
     "noEmit": true
   },
-  "include": [".", "../service/src", "../agent/src"]
+  "include": [".", "../service/src", "../service/scripts", "../agent/src"]
 }

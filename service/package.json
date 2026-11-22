@@ -23,6 +23,8 @@
     "viem": "^2.40.0"
   },
   "devDependencies": {
-    "@pq402/client": "0.2.0"
+    "@cosmjs/stargate": "^0.39.0",
+    "@pq402/client": "0.2.0",
+    "@qorechain/evm": "0.14.0"
   }
 }
