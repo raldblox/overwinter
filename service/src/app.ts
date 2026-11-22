@@ -37,6 +37,7 @@ import {
   type PriceList,
 } from "./prices.js";
 import { KeyLocks, RateLimiter, Slots } from "./limits.js";
+import { ResponseCache, retryKey } from "./replay.js";
 import { Metrics, silentLogger, type LogFields, type Logger } from "./observe.js";
 import { ProviderError, type Provider } from "./providers/provider.js";
 
@@ -94,6 +95,8 @@ export interface Service {
 }
 
 const CHAT_PATH = "/v1/chat/completions";
+/** How long a signed payment stays valid; the upstream time limit must be shorter. */
+export const PAYMENT_TIMEOUT_SECONDS = 120;
 
 const jsonResult = (status: number, value: unknown): HandlerResult => ({
   status,
@@ -152,6 +155,7 @@ export function createService(options: ServiceOptions): Service {
     kemKeys: reader,
     gateway,
     routes,
+    maxTimeoutSeconds: PAYMENT_TIMEOUT_SECONDS,
   });
 
   const maxMessages = options.maxMessages ?? 64;
@@ -359,7 +363,28 @@ export function createService(options: ServiceOptions): Service {
   const paidSlots = new Slots(options.maxConcurrentPaid ?? 16);
   const payerLocks = new KeyLocks();
 
-  /** Refuse before the gate: nothing is verified, nothing is charged. */
+  // A settled response is kept for the payment's validity plus a minute (ADR 002).
+  const replies = new ResponseCache((PAYMENT_TIMEOUT_SECONDS + 60) * 1000);
+
+  /** A refusal before the gate: nothing is verified, nothing is charged. */
+  function limited(
+    route: string,
+    status: number,
+    limit: string,
+    message: string,
+    headers = {},
+  ): GateResponse {
+    metrics.inc("overwinter_limit_refusals_total", { limit });
+    metrics.inc("overwinter_requests_total", { route, status: String(status) });
+    return {
+      status,
+      headers: { "Content-Type": "application/json", ...headers },
+      body: encodeJson(
+        errorBody(message, status === 413 ? "invalid_request_error" : "rate_limit_error", limit),
+      ),
+    };
+  }
+
   function refuse(
     res: ServerResponse,
     route: string,
@@ -368,15 +393,7 @@ export function createService(options: ServiceOptions): Service {
     message: string,
     headers = {},
   ) {
-    metrics.inc("overwinter_limit_refusals_total", { limit });
-    metrics.inc("overwinter_requests_total", { route, status: String(status) });
-    send(res, {
-      status,
-      headers: { "Content-Type": "application/json", ...headers },
-      body: encodeJson(
-        errorBody(message, status === 413 ? "invalid_request_error" : "rate_limit_error", limit),
-      ),
-    });
+    send(res, limited(route, status, limit, message, headers));
   }
 
   function clientAddress(req: IncomingMessage): string {
@@ -399,18 +416,32 @@ export function createService(options: ServiceOptions): Service {
         "Retry-After": String(perAddress.retryAfter(address)),
       });
     }
-    const paid = route === "chat" && req.headers["payment-signature"] !== undefined;
-    if (paid && !paidSlots.tryAcquire()) {
-      return refuse(res, route, 503, "service_busy", "the service is at capacity", { "Retry-After": "2" });
+    const signature = req.headers["payment-signature"];
+    const header = Array.isArray(signature) ? signature.join(", ") : signature;
+    if (route !== "chat" || header === undefined) {
+      send(res, await serveRequest(req, target, body));
+      return;
     }
-    try {
-      await serveRequest(req, res, target, body);
-    } finally {
-      if (paid) paidSlots.release();
+    // A paid request: an identical retry gets the first attempt's response (ADR 002).
+    const key = retryKey(header, req.method ?? "GET", target, body);
+    const { response, replayed } = await replies.respond(key, async () => {
+      if (!paidSlots.tryAcquire()) {
+        return limited(route, 503, "service_busy", "the service is at capacity", { "Retry-After": "2" });
+      }
+      try {
+        return await serveRequest(req, target, body);
+      } finally {
+        paidSlots.release();
+      }
+    });
+    if (replayed) {
+      metrics.inc("overwinter_idempotent_replays_total");
+      metrics.inc("overwinter_requests_total", { route, status: String(response.status) });
     }
+    send(res, response);
   }
 
-  async function serveRequest(req: IncomingMessage, res: ServerResponse, target: string, body: Uint8Array) {
+  async function serveRequest(req: IncomingMessage, target: string, body: Uint8Array): Promise<GateResponse> {
     const request: GateRequest = {
       method: req.method ?? "GET",
       target,
@@ -426,8 +457,8 @@ export function createService(options: ServiceOptions): Service {
     const t0 = performance.now();
     const out = await gate.handle(request, (paid) => handler(paid, ctx));
     if (out.status >= 400 && out.status !== 402) releaseUnsettled(gate, request);
-    send(res, out);
     record(ctx, request, out, (performance.now() - t0) / 1000);
+    return out;
   }
 
   function routeLabel(path: string): string {

@@ -59,6 +59,7 @@ export class Metrics {
       "Calls whose upstream cost exceeded the quoted worst case.",
     );
     this.define("overwinter_limit_refusals_total", "Requests refused by an abuse limit, by limit.");
+    this.define("overwinter_idempotent_replays_total", "Paid responses sent again to an identical retry.");
   }
 
   private define(name: string, help: string, type: Family["type"] = "counter") {
