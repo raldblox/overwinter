@@ -22,7 +22,11 @@ import {
   type PaidRoute,
 } from "@pq402/server";
 import { x402Facilitator } from "@x402/core/facilitator";
-import { decodePaymentSignatureHeader } from "@x402/core/http";
+import {
+  decodePaymentRequiredHeader,
+  decodePaymentResponseHeader,
+  decodePaymentSignatureHeader,
+} from "@x402/core/http";
 import { BadRequest, errorBody, parseChatRequest, type CompletionBody } from "./chat.js";
 import {
   estimateInputTokens,
@@ -32,6 +36,7 @@ import {
   type ModelPrice,
   type PriceList,
 } from "./prices.js";
+import { Metrics, silentLogger, type LogFields, type Logger } from "./observe.js";
 import { ProviderError, type Provider } from "./providers/provider.js";
 
 export interface ServiceOptions {
@@ -56,10 +61,26 @@ export interface ServiceOptions {
   upstreamTimeoutMs?: number;
   /** Free routes served before the service's own, e.g. the local chain's view. */
   extraRoutes?: (req: PaidRequest) => Promise<HandlerResult | undefined>;
+  logger?: Logger;
+  metrics?: Metrics;
+}
+
+/** What one request did, for its log line and the metrics. Never content. */
+interface CallContext {
+  id: string;
+  route: string;
+  model?: string | undefined;
+  provider?: string | undefined;
+  payer?: string | undefined;
+  promptTokens?: number | undefined;
+  completionTokens?: number | undefined;
+  upstreamCost?: bigint | undefined;
+  error?: string | undefined;
 }
 
 export interface Service {
   listener: RequestListener;
+  metrics: Metrics;
   gate: PaymentGate;
   /** The chat completions path of each model, and the model it sells. */
   chatRoutes: Map<string, ModelPrice>;
@@ -74,6 +95,7 @@ const jsonResult = (status: number, value: unknown): HandlerResult => ({
 });
 
 const pathOf = (target: string) => target.split("?")[0] ?? target;
+const isModelsPath = (path: string) => path === "/v1/models" || /^\/m\/[^/]+\/v1\/models$/.test(path);
 
 export function modelBasePath(id: string) {
   return `/m/${id}/v1`;
@@ -126,6 +148,10 @@ export function createService(options: ServiceOptions): Service {
   });
 
   const maxMessages = options.maxMessages ?? 64;
+  const log = options.logger ?? silentLogger;
+  const metrics = options.metrics ?? new Metrics();
+  const started = Date.now();
+  const schemes = [...(options.vault ? ["pq-perennial"] : []), ...(options.escrow ? ["pq-erc20"] : [])];
   const upstreamTimeoutMs = options.upstreamTimeoutMs ?? 60_000;
 
   function models(): HandlerResult {
@@ -156,7 +182,10 @@ export function createService(options: ServiceOptions): Service {
     });
   }
 
-  async function complete(m: ModelPrice, req: PaidRequest): Promise<HandlerResult> {
+  async function complete(m: ModelPrice, req: PaidRequest, ctx: CallContext): Promise<HandlerResult> {
+    ctx.model = m.id;
+    ctx.provider = m.provider;
+    ctx.payer = req.payer;
     let chat;
     try {
       chat = parseChatRequest(req.body, { maxMessages });
@@ -174,8 +203,10 @@ export function createService(options: ServiceOptions): Service {
         );
       }
     } catch (err) {
-      if (err instanceof BadRequest)
+      if (err instanceof BadRequest) {
+        ctx.error = err.code;
         return jsonResult(400, errorBody(err.message, "invalid_request_error", err.code));
+      }
       throw err;
     }
 
@@ -194,13 +225,42 @@ export function createService(options: ServiceOptions): Service {
       });
     } catch (err) {
       // Nothing is settled for a failed call (ADR 002).
-      if (err instanceof ProviderError)
+      if (err instanceof ProviderError) {
+        ctx.error = err.code;
         return jsonResult(err.status, errorBody("the model call failed", "upstream_error", err.code));
+      }
+      ctx.error = "upstream_failed";
       return jsonResult(502, errorBody("the model call failed", "upstream_error", "upstream_failed"));
     }
 
     const q = quote(m);
     const cost = upstreamCost(m, result.usage.promptTokens, result.usage.completionTokens);
+    // The upstream has been paid for this call whether or not it settles.
+    ctx.promptTokens = result.usage.promptTokens;
+    ctx.completionTokens = result.usage.completionTokens;
+    ctx.upstreamCost = cost;
+    metrics.inc(
+      "overwinter_upstream_tokens_total",
+      { model: m.id, kind: "prompt" },
+      result.usage.promptTokens,
+    );
+    metrics.inc(
+      "overwinter_upstream_tokens_total",
+      { model: m.id, kind: "completion" },
+      result.usage.completionTokens,
+    );
+    metrics.inc("overwinter_upstream_cost_atomic_total", { model: m.id }, cost);
+    if (cost > q.upstream) {
+      metrics.inc("overwinter_cost_overruns_total", { model: m.id });
+      log("warn", "upstream cost exceeded the quoted worst case", {
+        id: ctx.id,
+        model: m.id,
+        promptTokens: result.usage.promptTokens,
+        completionTokens: result.usage.completionTokens,
+        upstreamCost: cost.toString(),
+        quotedUpstream: q.upstream.toString(),
+      });
+    }
     const body: CompletionBody = {
       id: `chatcmpl-${crypto.randomUUID()}`,
       object: "chat.completion",
@@ -228,16 +288,43 @@ export function createService(options: ServiceOptions): Service {
     return jsonResult(200, body);
   }
 
-  async function handler(req: PaidRequest): Promise<HandlerResult> {
+  async function health(): Promise<HandlerResult> {
+    // One cheap chain read: a service that cannot reach the chain cannot verify or settle.
+    let chain = "ok";
+    try {
+      await Promise.race([
+        reader.now(),
+        new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 5_000).unref()),
+      ]);
+    } catch {
+      chain = "unreachable";
+    }
+    return jsonResult(chain === "ok" ? 200 : 503, {
+      status: chain === "ok" ? "ok" : "degraded",
+      chain,
+      network: network.network,
+      gateway: gateway.address,
+      schemes,
+      models: prices.models.map((m) => m.id),
+      uptimeSeconds: Math.floor((Date.now() - started) / 1000),
+    });
+  }
+
+  async function handler(req: PaidRequest, ctx: CallContext): Promise<HandlerResult> {
     const extra = await options.extraRoutes?.(req);
     if (extra) return extra;
     const path = pathOf(req.target);
     const method = req.method.toUpperCase();
     const model = chatRoutes.get(path);
-    if (model && method === "POST") return complete(model, req);
-    if (method === "GET" && (path === "/v1/models" || /^\/m\/[^/]+\/v1\/models$/.test(path))) return models();
-    if (method === "GET" && path === "/health") {
-      return jsonResult(200, { status: "ok", network: network.network, gateway: gateway.address });
+    if (model && method === "POST") return complete(model, req, ctx);
+    if (method === "GET" && isModelsPath(path)) return models();
+    if (method === "GET" && path === "/health") return health();
+    if (method === "GET" && path === "/metrics") {
+      return {
+        status: 200,
+        contentType: "text/plain; version=0.0.4",
+        body: new TextEncoder().encode(metrics.render()),
+      };
     }
     return jsonResult(404, errorBody(`no route ${method} ${path}`, "invalid_request_error", "not_found"));
   }
@@ -265,9 +352,76 @@ export function createService(options: ServiceOptions): Service {
       },
       body,
     };
-    const out = await gate.handle(request, handler);
+    const path = pathOf(target);
+    const ctx: CallContext = { id: crypto.randomUUID(), route: routeLabel(path) };
+    const t0 = performance.now();
+    const out = await gate.handle(request, (paid) => handler(paid, ctx));
     if (out.status >= 400 && out.status !== 402) releaseUnsettled(gate, request);
     send(res, out);
+    record(ctx, request, out, (performance.now() - t0) / 1000);
+  }
+
+  function routeLabel(path: string): string {
+    if (chatRoutes.has(path)) return "chat";
+    if (isModelsPath(path)) return "models";
+    if (path === "/health" || path === "/metrics") return path.slice(1);
+    if (path.startsWith("/local-chain/")) return "local-chain";
+    return "other";
+  }
+
+  /** One log line and the metrics for a finished request. */
+  function record(ctx: CallContext, req: GateRequest, out: GateResponse, seconds: number) {
+    const status = String(out.status);
+    metrics.inc("overwinter_requests_total", { route: ctx.route, status });
+    metrics.inc("overwinter_request_duration_seconds_sum", { route: ctx.route }, seconds);
+    metrics.inc("overwinter_request_duration_seconds_count", { route: ctx.route });
+    if (ctx.route !== "chat") return;
+
+    const fields: LogFields = {
+      id: ctx.id,
+      method: req.method,
+      route: ctx.route,
+      status: out.status,
+      ms: Math.round(seconds * 1000),
+      model: ctx.model,
+      provider: ctx.provider,
+      payer: ctx.payer,
+      promptTokens: ctx.promptTokens,
+      completionTokens: ctx.completionTokens,
+      upstreamCost: ctx.upstreamCost?.toString(),
+      error: ctx.error,
+    };
+    const signed = req.header("PAYMENT-SIGNATURE");
+    if (signed) {
+      try {
+        const p = decodePaymentSignatureHeader(signed);
+        fields.scheme = p.accepted.scheme;
+        fields.amount = p.accepted.amount;
+      } catch {
+        // Malformed; the gate refused it and the reason is below.
+      }
+    }
+    const settledHeader = out.headers["PAYMENT-RESPONSE"];
+    const requiredHeader = out.headers["PAYMENT-REQUIRED"];
+    if (settledHeader) {
+      const settled = decodePaymentResponseHeader(settledHeader);
+      if (settled.success) {
+        const scheme = String(fields.scheme ?? "unknown");
+        fields.transaction = settled.transaction;
+        metrics.inc("overwinter_payments_settled_total", { scheme });
+        metrics.inc("overwinter_revenue_atomic_total", { scheme }, BigInt(String(fields.amount ?? "0")));
+      } else {
+        fields.error = settled.errorReason ?? "settlement_failed";
+        metrics.inc("overwinter_settlement_failures_total");
+      }
+    } else if (requiredHeader && signed) {
+      const reason = decodePaymentRequiredHeader(requiredHeader).error ?? "unknown";
+      fields.error = reason;
+      metrics.inc("overwinter_payment_refusals_total", { reason });
+    } else if (out.status === 402) {
+      fields.error = "payment_required";
+    }
+    log(out.status >= 500 ? "error" : "info", "chat completion", fields);
   }
 
   const listener: RequestListener = (req, res) => {
@@ -277,7 +431,7 @@ export function createService(options: ServiceOptions): Service {
     });
   };
 
-  return { listener, gate, chatRoutes };
+  return { listener, gate, chatRoutes, metrics };
 }
 
 /**
