@@ -27,3 +27,6 @@ broadcast/
 
 # Logs
 *.log
+
+# Vercel project link
+.vercel/
