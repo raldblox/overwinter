@@ -1,0 +1,21 @@
+{
+  "name": "@overwinter/service",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The Overwinter inference service: an OpenAI-compatible endpoint paid per call through PQ-402.",
+  "license": "MIT",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@pq402/core": "0.2.0",
+    "@pq402/scheme-qorechain": "0.2.0",
+    "@pq402/server": "0.2.0",
+    "@x402/core": "2.31.0",
+    "viem": "^2.40.0"
+  }
+}
