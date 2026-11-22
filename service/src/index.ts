@@ -6,3 +6,7 @@ export * from "./app.js";
 export * from "./chat.js";
 export * from "./observe.js";
 export * from "./limits.js";
+export * from "./config.js";
+export * from "./identity.js";
+export * from "./local-chain.js";
+export * from "./testnet.js";

@@ -15,7 +15,8 @@
     "typecheck": "pnpm -r run typecheck",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "service": "pnpm --filter @overwinter/service run dev"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
