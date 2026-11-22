@@ -1,6 +1,6 @@
 /**
  * Operator steps for running Overwinter on the QoreChain testnet with one
- * account as gateway, payer and Perennial position owner. The account's
+ * account as service, agent and Perennial position owner. The account's
  * phrase comes from the environment (GATEWAY_MNEMONIC, or QORE_MNEMONIC as
  * the QoreChain dapp template names it), loaded with `--env-file`; it is
  * never printed. Every step that sends a transaction first checks that the
@@ -8,16 +8,28 @@
  *
  *   node --env-file=<file> --import tsx service/scripts/testnet.ts <step>
  *
- *   status                     balances, keys, window, and POSITION if set
- *   window-open                EVM window scoped to the vault and fUSD
+ *   status                     balances, keys, window, escrow, and POSITION if set
+ *   window-open                EVM window scoped to the vault, the escrow and fUSD
  *   window-close
  *   open <fUSD> <fund fUSD>    approve, open a position (owner may close), fund its buffer
- *   run <positionId> [calls]   start the service and pay it from the position
+ *   deposit <fUSD>             approve and deposit fUSD in the PQ-402 escrow (pq-erc20)
+ *   run <positionId> <n> <m>   start the service; pay n calls from the position and m from
+ *                              the escrow; print what the operator sees on chain for each
  *   close <positionId>         closeByOwner, ML-DSA-87 signed: principal back to the owner
+ *
+ * Defaults: Perennial's accelerated demo vault (a simulated rate, for
+ * demonstrations, never a return) and PQ-402's escrow; override with
+ * PERENNIAL_VAULT and ESCROW_ADDRESS.
  */
 import { StargateClient } from "@cosmjs/stargate";
 import { mldsaSign, toHex, type Hex } from "@pq402/core";
-import { EvmChainReader, qorechainTestnet, viemChainOf } from "@pq402/scheme-qorechain";
+import {
+  EvmChainReader,
+  perennialVaultAbi,
+  pq402EscrowAbi,
+  qorechainTestnet,
+  viemChainOf,
+} from "@pq402/scheme-qorechain";
 import { evmWindowCost, evmWindowStatus } from "@qorechain/evm";
 import {
   EthNativeSigner,
@@ -28,7 +40,15 @@ import {
 } from "@qorechain/sdk";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { createPublicClient, createWalletClient, http, parseAbi, parseUnits, type PublicClient } from "viem";
+import {
+  createPublicClient,
+  createWalletClient,
+  decodeEventLog,
+  http,
+  parseAbi,
+  parseUnits,
+  type PublicClient,
+} from "viem";
 import { createAgent } from "../../agent/src/agent.js";
 import { createService } from "../src/app.js";
 import { identityFromMnemonic } from "../src/identity.js";
@@ -37,7 +57,8 @@ import { DEFAULT_PRICES } from "../src/prices.js";
 import { LocalModel } from "../src/providers/local.js";
 import { testnetBackend } from "../src/testnet.js";
 
-const VAULT = (process.env.PERENNIAL_VAULT?.trim() || "0x76DAC5461fF361f911e5F39810c9455a6180C180") as Hex;
+const VAULT = (process.env.PERENNIAL_VAULT?.trim() || "0x496AAa4D585B97c8a26095D97Af4bBfAd473798c") as Hex;
+const ESCROW = (process.env.ESCROW_ADDRESS?.trim() || "0xb7384fe171670fba5af74fc8f5aa99ef084025cd") as Hex;
 const FUSD = qorechainTestnet.defaultAsset.address;
 const MIN_QOR = Number(process.env.MIN_QOR ?? "3");
 const MAX_FEE = 150_000_000_000n; // wei per gas; the testnet asked 112.5 gwei on 22 November 2026
@@ -52,6 +73,7 @@ const vaultAbi = parseAbi([
   "struct OpenParams { uint256 amount; address beneficiary; uint256 payoutAmount; uint64 payoutInterval; uint64 checkInPeriod; uint64 gracePeriod; bool ownerCanClose; Heir[] heirs; uint256 bufferCap; bool budgetMode; }",
   "struct Position { address owner; address beneficiary; bool ownerCanClose; bool succeeded; bool closed; uint64 payoutInterval; uint64 checkInPeriod; uint64 gracePeriod; uint64 lastCheckIn; uint64 lastPayout; uint256 payoutAmount; uint256 principal; uint256 shares; uint256 buffer; uint256 nonce; uint256 bufferCap; bool budgetMode; uint64 windowStart; uint256 windowSpent; }",
   "function position(uint256 positionId) view returns (Position)",
+  "function pendingYield(uint256 positionId) view returns (uint256)",
   "function actionMessage(uint256 positionId, uint8 action, uint256 nonce, uint256 deadline, bytes32 paramsHash) view returns (bytes)",
   "function open(OpenParams p) returns (uint256)",
   "function fund(uint256 positionId, uint256 amount)",
@@ -69,6 +91,7 @@ function phrase(): string {
 }
 
 const fusd = (a: bigint) => `${Number(a) / 1e6} fUSD`;
+const gasCost = (gas: number) => (gas * Number(MAX_FEE)) / 1e18;
 
 async function qor(address: string): Promise<number> {
   const res = await fetch(`${REST}/cosmos/bank/v1beta1/balances/${address}`);
@@ -127,6 +150,13 @@ async function status() {
   console.log(
     `  ML-KEM-1024 ${kem ? (toHex(kem) === toHex(id.seal.mlkemPublicKey) ? "registered" : "registered, NOT this key") : "not registered"}`,
   );
+  const inEscrow = await reader.readContract({
+    address: ESCROW,
+    abi: pq402EscrowAbi,
+    functionName: "balanceOf",
+    args: [id.address],
+  });
+  console.log(`  escrow ${ESCROW}: ${fusd(inEscrow)}`);
   const w = await evmWindowStatus({ rest: REST, address: id.qor });
   console.log(
     `  EVM window ${w.found ? `${w.live ? "live" : "not usable"}, ${w.remainingTxs} txs, ${w.remainingValue} uqor left` : "none"}`,
@@ -139,15 +169,23 @@ async function status() {
       functionName: "position",
       args: [BigInt(p)],
     });
+    const pending = pos.closed
+      ? 0n
+      : await reader.readContract({
+          address: VAULT,
+          abi: vaultAbi,
+          functionName: "pendingYield",
+          args: [BigInt(p)],
+        });
     console.log(
-      `  position ${p}: principal ${fusd(pos.principal)}, buffer ${fusd(pos.buffer)}, nonce ${pos.nonce}, closed ${pos.closed}`,
+      `  position ${p} in ${VAULT}: principal ${fusd(pos.principal)}, buffer ${fusd(pos.buffer)}, pending yield ${fusd(pending)}, nonce ${pos.nonce}, closed ${pos.closed}`,
     );
   }
 }
 
 async function windowOpen() {
   const id = await identityFromMnemonic(phrase());
-  const maxTxs = 10n;
+  const maxTxs = 14n;
   const maxValue = evmWindowCost({ gas: 600_000n, maxFeePerGas: MAX_FEE }) * maxTxs;
   await guard(id.qor, 0.1);
   const m = openEvmWindowMsg({
@@ -155,10 +193,10 @@ async function windowOpen() {
     blocks: 3_000n,
     maxTxs,
     maxValue,
-    allowedTargets: [VAULT, FUSD],
+    allowedTargets: [VAULT, ESCROW, FUSD],
   });
   console.log(
-    `window opened (10 txs, ${maxValue} uqor, scoped to ${VAULT} and ${FUSD}): ${await broadcast([m])}`,
+    `window opened (${maxTxs} txs, ${maxValue} uqor, scoped to ${VAULT}, ${ESCROW} and ${FUSD}): ${await broadcast([m])}`,
   );
 }
 
@@ -193,8 +231,8 @@ async function open(amount = "1", funding = "0.01") {
   const principal = parseUnits(amount, 6);
   const fund = parseUnits(funding, 6);
   if (principal + fund > 5_000_000n) throw new Error("this script moves at most 5 fUSD");
-  await guard(id.qor, (3 * 600_000 * Number(MAX_FEE)) / 1e18);
-  await send("approve", w, {
+  await guard(id.qor, gasCost(3 * 600_000));
+  await send("approve vault", w, {
     address: FUSD,
     abi: erc20Abi,
     functionName: "approve",
@@ -220,7 +258,7 @@ async function open(amount = "1", funding = "0.01") {
     functionName: "open",
     args: [params],
   });
-  await send(`open position ${positionId}`, w, {
+  await send(`open position ${positionId} with ${fusd(principal)}`, w, {
     address: VAULT,
     abi: vaultAbi,
     functionName: "open",
@@ -236,14 +274,64 @@ async function open(amount = "1", funding = "0.01") {
   } as never);
 }
 
-async function run(positionArg?: string, callsArg = "3") {
-  if (!positionArg) throw new Error("run <positionId> [calls]");
+async function deposit(amount = "0.006") {
+  const { id, w } = await wallet();
+  const value = parseUnits(amount, 6);
+  if (value > 1_000_000n) throw new Error("this script deposits at most 1 fUSD");
+  await guard(id.qor, gasCost(2 * 200_000));
+  await send("approve escrow", w, {
+    address: FUSD,
+    abi: erc20Abi,
+    functionName: "approve",
+    args: [ESCROW, value],
+    gas: 80_000n,
+  } as never);
+  await send(`deposit ${fusd(value)} in the escrow`, w, {
+    address: ESCROW,
+    abi: pq402EscrowAbi,
+    functionName: "deposit",
+    args: [value],
+    gas: 150_000n,
+  } as never);
+}
+
+/** What the operator reads back from the chain for one settlement transaction. */
+async function operatorView(tx: Hex) {
+  const receipt = await reader.getTransactionReceipt({ hash: tx });
+  for (const log of receipt.logs) {
+    const from = log.address.toLowerCase();
+    try {
+      if (from === VAULT.toLowerCase()) {
+        const e = decodeEventLog({ abi: perennialVaultAbi, data: log.data, topics: log.topics });
+        if (e.eventName !== "Spent") continue;
+        const a = e.args;
+        console.log(
+          `  operator: block ${receipt.blockNumber}, Spent(position ${a.positionId}, to ${a.to}, ${fusd(a.amount)}, ref ${a.ref}), gas ${receipt.gasUsed}`,
+        );
+      } else if (from === ESCROW.toLowerCase()) {
+        const e = decodeEventLog({ abi: pq402EscrowAbi, data: log.data, topics: log.topics });
+        if (e.eventName !== "Settled") continue;
+        const a = e.args;
+        console.log(
+          `  operator: block ${receipt.blockNumber}, Settled(payer ${a.payer}, to ${a.payTo}, ${fusd(a.amount)}, request ${a.requestHash}), gas ${receipt.gasUsed}`,
+        );
+      }
+    } catch {
+      // A log this ABI does not describe.
+    }
+  }
+}
+
+async function run(positionArg?: string, callsArg = "3", escrowCallsArg = "0") {
+  if (!positionArg) throw new Error("run <positionId> <calls from the position> <calls from the escrow>");
   const positionId = BigInt(positionArg);
   const id = await identityFromMnemonic(phrase());
-  await guard(id.qor, (Number(callsArg) * 350_000 * Number(MAX_FEE)) / 1e18);
+  const total = Number(callsArg) + Number(escrowCallsArg);
+  await guard(id.qor, gasCost(total * 350_000));
   const backend = await testnetBackend({
     mnemonic: phrase(),
     vault: VAULT,
+    escrow: ESCROW,
     maxFeePerGas: MAX_FEE,
     maxPriorityFeePerGas: PRIORITY_FEE,
   });
@@ -253,6 +341,7 @@ async function run(positionArg?: string, callsArg = "3") {
     settler: backend.settler,
     gateway: backend.gateway,
     vault: VAULT,
+    escrow: ESCROW,
     prices: DEFAULT_PRICES,
     providers: [new LocalModel()],
     logger: jsonLogger(),
@@ -261,21 +350,31 @@ async function run(positionArg?: string, callsArg = "3") {
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   try {
-    const agent = createAgent({
+    const unpaid = await fetch(`${url}/v1/chat/completions`, {
+      method: "POST",
+      headers: { "PQ402-Probe": "1" },
+    });
+    console.log(`unpaid call: ${unpaid.status} ${unpaid.statusText}`);
+    const common = {
       serviceUrl: url,
       identity: id,
       keys: new EvmChainReader({ network: qorechainTestnet, publicClient: reader }),
-      positionId,
       maxPrice: 5_000n,
-    });
-    for (let n = 1; n <= Number(callsArg); n++) {
-      const a = await agent.ask(`Testnet call ${n}: what did this cost?`);
+    };
+    const fromPosition = createAgent({ ...common, positionId });
+    const fromEscrow = createAgent(common);
+    const calls = [
+      ...Array.from({ length: Number(callsArg) }, () => ["position", fromPosition] as const),
+      ...Array.from({ length: Number(escrowCallsArg) }, () => ["escrow", fromEscrow] as const),
+    ];
+    for (const [n, [source, agent]] of calls.entries()) {
+      const a = await agent.ask(`Testnet call ${n + 1}, paid from the ${source}: what did this cost?`);
       const tx = a.payment.settlement.transaction as Hex;
-      const receipt = await reader.getTransactionReceipt({ hash: tx });
-      console.log(`call ${n}: ${a.text}`);
+      console.log(`call ${n + 1}: ${a.text}`);
       console.log(
-        `  paid ${fusd(BigInt(a.payment.requirements.amount))} (${a.payment.requirements.scheme}) in ${tx}, gas ${receipt.gasUsed}, receipt verified: ${a.payment.receipt ? "yes" : "no"}`,
+        `  agent: paid ${fusd(BigInt(a.payment.requirements.amount))} (${a.payment.requirements.scheme}) in ${tx}; prompt sealed ${a.payment.requestSealed}; receipt verified ${a.payment.receipt ? "yes" : "no"}`,
       );
+      await operatorView(tx);
     }
   } finally {
     server.close();
@@ -286,7 +385,7 @@ async function close(positionArg?: string) {
   if (!positionArg) throw new Error("close <positionId>");
   const positionId = BigInt(positionArg);
   const { id, w } = await wallet();
-  await guard(id.qor, (400_000 * Number(MAX_FEE)) / 1e18);
+  await guard(id.qor, gasCost(400_000));
   const pos = await reader.readContract({
     address: VAULT,
     abi: vaultAbi,
@@ -318,6 +417,7 @@ const steps: Record<string, (...a: string[]) => Promise<void>> = {
   "window-open": windowOpen,
   "window-close": windowClose,
   open,
+  deposit,
   run,
   close,
 };
