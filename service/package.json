@@ -17,5 +17,8 @@
     "@pq402/server": "0.2.0",
     "@x402/core": "2.31.0",
     "viem": "^2.40.0"
+  },
+  "devDependencies": {
+    "@pq402/client": "0.2.0"
   }
 }

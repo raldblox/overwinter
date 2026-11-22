@@ -50,6 +50,10 @@ importers:
       viem:
         specifier: ^2.40.0
         version: 2.58.4(typescript@5.9.3)(zod@4.6.7)
+    devDependencies:
+      '@pq402/client':
+        specifier: 0.2.0
+        version: 0.2.0(typescript@5.9.3)(zod@4.6.7)
 
 packages:
 
@@ -303,6 +307,9 @@ packages:
   '@noble/post-quantum@0.7.1':
     resolution: {integrity: sha512-+P9981IiAnVh+rmcubozzVwrEy3XsN/tMhTnvsjV9VDaYpOnNCqWqKo2FLWxbu92YHfjGIlE5XnW175UK+ln+Q==}
     engines: {node: '>= 20.19.0'}
+
+  '@pq402/client@0.2.0':
+    resolution: {integrity: sha512-eeVLzftjroKE2ufzC6PBy63spTPBmm2R3AFRjtjppthHm2C1MYnPHMudJDsE1ukS8Y3P5o5YmIrkLR8SsRgxjQ==}
 
   '@pq402/core@0.2.0':
     resolution: {integrity: sha512-akHcsuuDdz4pDXJnN3+Dfz+81qdvVbtMnzhEkGdjg855snhXbPFwrkP7knBwwSCp3P6luS52DO/u4HiOO/rf1Q==}
@@ -1350,6 +1357,18 @@ snapshots:
       '@noble/ciphers': 2.4.0
       '@noble/curves': 2.4.0
       '@noble/hashes': 2.4.0
+
+  '@pq402/client@0.2.0(typescript@5.9.3)(zod@4.6.7)':
+    dependencies:
+      '@pq402/core': 0.2.0(typescript@5.9.3)(zod@4.6.7)
+      '@pq402/scheme-qorechain': 0.2.0(typescript@5.9.3)(zod@4.6.7)
+      '@x402/core': 2.31.0
+    transitivePeerDependencies:
+      - bufferutil
+      - mppx
+      - typescript
+      - utf-8-validate
+      - zod
 
   '@pq402/core@0.2.0(typescript@5.9.3)(zod@4.6.7)':
     dependencies:
