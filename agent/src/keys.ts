@@ -31,6 +31,7 @@ async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
 export function localKeys(serviceUrl: string): KeyDirectory & {
   register(id: AgentIdentity): Promise<void>;
   openPosition(beneficiary: Hex, buffer: bigint): Promise<bigint>;
+  depositEscrow(payer: Hex, amount: bigint): Promise<bigint>;
 } {
   const base = `${serviceUrl.replace(/\/+$/, "")}/local-chain`;
   return {
@@ -84,6 +85,14 @@ export function localKeys(serviceUrl: string): KeyDirectory & {
         body: JSON.stringify({ beneficiary, buffer: buffer.toString() }),
       });
       return BigInt(r.positionId);
+    },
+    async depositEscrow(payer, amount) {
+      const r = await getJson<{ balance: string }>(`${base}/escrow`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ payer, amount: amount.toString() }),
+      });
+      return BigInt(r.balance);
     },
   };
 }

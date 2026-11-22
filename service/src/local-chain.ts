@@ -129,6 +129,19 @@ export function localBackend(): LocalBackend {
       memory.openPosition(LOCAL_VAULT, positionId, beneficiary, buffer);
       return json(200, { vault: LOCAL_VAULT, positionId });
     }
+    if (method === "POST" && parts[0] === "escrow") {
+      // Stands in for the payer's own fUSD deposit into PQ402Escrow (pq-erc20).
+      const payer = body.payer;
+      const amount =
+        typeof body.amount === "string" && /^[0-9]+$/.test(body.amount) ? BigInt(body.amount) : -1n;
+      if (typeof payer !== "string" || !isAddress(payer) || amount <= 0n || amount > LOCAL_MAX_BUFFER) {
+        return json(400, {
+          error: `payer and an amount of 1 to ${LOCAL_MAX_BUFFER} atomic fUSD are required`,
+        });
+      }
+      memory.deposit(payer, amount);
+      return json(200, { escrow: LOCAL_ESCROW, balance: await memory.escrowBalance(LOCAL_ESCROW, payer) });
+    }
     return json(404, { error: "no such local-chain route" });
   }
 
