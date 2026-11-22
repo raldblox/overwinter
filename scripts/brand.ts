@@ -38,7 +38,7 @@ function card(width: number, height: number, shot: string): string {
     li{font-size:${px(25)};color:#b5bec9;padding-left:${px(32)};position:relative}
     li:before{content:"";position:absolute;left:0;top:.42em;width:${px(13)};height:${px(13)};border-radius:3px;background:#8be0a4}
     .right{flex:1;display:flex;align-items:center}
-    .right img{position:relative;margin-left:${px(24)};width:${px(860)};border-radius:${px(14)};
+    .right img{position:relative;margin-left:${px(24)};max-width:${px(860)};max-height:${px(820)};border-radius:${px(14)};
       border:1px solid #2a323d;box-shadow:0 ${px(30)} ${px(80)} rgba(0,0,0,.55)}
   </style></head><body>
     <div class="left">
@@ -54,7 +54,7 @@ async function main() {
   const browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL ?? "chrome" });
   try {
     // A real screenshot of the demo page: the recorded run, from its heading to the account line.
-    const page = await browser.newPage({ viewport: { width: 1100, height: 1400 }, deviceScaleFactor: 2 });
+    const page = await browser.newPage({ viewport: { width: 1100, height: 2200 }, deviceScaleFactor: 2 });
     await page.goto(pathToFileURL(at("site/index.html")).href);
     const top = await page.locator("h2").first().boundingBox();
     const bottom = await page.locator("#run + .note").boundingBox();
