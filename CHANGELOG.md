@@ -26,8 +26,13 @@ All notable changes to this project are documented here. The format follows
   fetch, paying from a Perennial position.
 - Tests: pricing, providers, the service, limits, retries, logs and metrics,
   and the agent against the service end to end.
-- A recorded testnet run: three paid calls settled as Perennial `spend`s
-  (hashes in the README).
+- Recorded testnet runs (hashes in the README): three calls paid as Perennial
+  `spend`s from the no-yield vault; then six calls, three from a position in
+  the accelerated demo vault and three from fUSD in PQ-402's escrow, each
+  with the operator's view of the settlement read back from the chain.
+- `pnpm demo`, the whole flow in one process; `docs/quickstart.md`.
+- A static demo page (`site/`) and `pnpm brand` for the cover, link preview
+  and favicon.
 
 ### Fixed
 
