@@ -8,7 +8,7 @@
  * the service's signed receipt against its on-chain key and opens the sealed
  * answer with the agent's own key.
  */
-import { createPq402Fetch, type KeyDirectory, type PaymentOutcome } from "@pq402/client";
+import { createPq402Fetch, Pq402Error, type KeyDirectory, type PaymentOutcome } from "@pq402/client";
 import { qorechainTestnet } from "@pq402/scheme-qorechain";
 import OpenAI from "openai";
 import type { AgentIdentity } from "./identity.js";
@@ -55,6 +55,8 @@ function retrying(base: typeof fetch, retries: number): typeof fetch {
 
 export function createAgent(o: AgentOptions) {
   let last: PaymentOutcome | undefined;
+  // Why a payment was not made; the OpenAI SDK reports any fetch failure only as a connection error.
+  let refused: unknown;
   const pay = createPq402Fetch({
     payer: o.identity.address,
     mldsaSecretKey: o.identity.mldsa.secretKey,
@@ -73,7 +75,13 @@ export function createAgent(o: AgentOptions) {
     new Headers(init?.headers).forEach((v, k) => (headers[k] = v));
     const request: Init = { headers, ...(init?.method ? { method: init.method } : {}) };
     if (typeof init?.body === "string" || init?.body instanceof Uint8Array) request.body = init.body;
-    const res = await pay(url, request);
+    let res;
+    try {
+      res = await pay(url, request);
+    } catch (err) {
+      if (err instanceof Pq402Error) refused = err;
+      throw err;
+    }
     last = res.payment;
     return res;
   };
@@ -90,13 +98,18 @@ export function createAgent(o: AgentOptions) {
   return {
     async ask(question: string, system?: string): Promise<Answer> {
       last = undefined;
-      const completion = await client.chat.completions.create({
-        model,
-        messages: [
-          ...(system ? [{ role: "system" as const, content: system }] : []),
-          { role: "user", content: question },
-        ],
-      });
+      refused = undefined;
+      const completion = await client.chat.completions
+        .create({
+          model,
+          messages: [
+            ...(system ? [{ role: "system" as const, content: system }] : []),
+            { role: "user", content: question },
+          ],
+        })
+        .catch((err: unknown) => {
+          throw refused ?? err;
+        });
       if (!last) throw new Error("the service answered without a payment");
       return {
         text: completion.choices[0]?.message.content ?? "",
