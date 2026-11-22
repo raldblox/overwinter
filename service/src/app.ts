@@ -36,6 +36,7 @@ import {
   type ModelPrice,
   type PriceList,
 } from "./prices.js";
+import { KeyLocks, RateLimiter, Slots } from "./limits.js";
 import { Metrics, silentLogger, type LogFields, type Logger } from "./observe.js";
 import { ProviderError, type Provider } from "./providers/provider.js";
 
@@ -63,6 +64,12 @@ export interface ServiceOptions {
   extraRoutes?: (req: PaidRequest) => Promise<HandlerResult | undefined>;
   logger?: Logger;
   metrics?: Metrics;
+  /** Requests per client address per minute. Default 120. */
+  rateLimitPerMinute?: number;
+  /** Paid requests running at once across the service. Default 16. */
+  maxConcurrentPaid?: number;
+  /** Take the client address from `X-Forwarded-For` (only behind a proxy you control). Default false. */
+  trustProxy?: boolean;
 }
 
 /** What one request did, for its log line and the metrics. Never content. */
@@ -186,6 +193,24 @@ export function createService(options: ServiceOptions): Service {
     ctx.model = m.id;
     ctx.provider = m.provider;
     ctx.payer = req.payer;
+    // One call in flight per payer, so a payer cannot race its own funds (ADR 005).
+    const payer = req.payer ?? "";
+    if (!payerLocks.tryAcquire(payer)) {
+      ctx.error = "payer_busy";
+      metrics.inc("overwinter_limit_refusals_total", { limit: "payer_in_flight" });
+      return jsonResult(
+        429,
+        errorBody("this payer already has a call in flight", "rate_limit_error", "payer_busy"),
+      );
+    }
+    try {
+      return await completeLocked(m, req, ctx);
+    } finally {
+      payerLocks.release(payer);
+    }
+  }
+
+  async function completeLocked(m: ModelPrice, req: PaidRequest, ctx: CallContext): Promise<HandlerResult> {
     let chat;
     try {
       chat = parseChatRequest(req.body, { maxMessages });
@@ -330,18 +355,62 @@ export function createService(options: ServiceOptions): Service {
   }
 
   const maxBodyBytes = options.maxBodyBytes ?? 256 * 1024;
+  const perAddress = new RateLimiter(options.rateLimitPerMinute ?? 120, 60_000);
+  const paidSlots = new Slots(options.maxConcurrentPaid ?? 16);
+  const payerLocks = new KeyLocks();
+
+  /** Refuse before the gate: nothing is verified, nothing is charged. */
+  function refuse(
+    res: ServerResponse,
+    route: string,
+    status: number,
+    limit: string,
+    message: string,
+    headers = {},
+  ) {
+    metrics.inc("overwinter_limit_refusals_total", { limit });
+    metrics.inc("overwinter_requests_total", { route, status: String(status) });
+    send(res, {
+      status,
+      headers: { "Content-Type": "application/json", ...headers },
+      body: encodeJson(
+        errorBody(message, status === 413 ? "invalid_request_error" : "rate_limit_error", limit),
+      ),
+    });
+  }
+
+  function clientAddress(req: IncomingMessage): string {
+    if (options.trustProxy) {
+      const forwarded = req.headers["x-forwarded-for"];
+      const first = (Array.isArray(forwarded) ? forwarded[0] : forwarded)?.split(",")[0]?.trim();
+      if (first) return first;
+    }
+    return req.socket.remoteAddress ?? "unknown";
+  }
 
   async function serve(req: IncomingMessage, res: ServerResponse) {
-    const body = await readBody(req, maxBodyBytes);
-    if (!body) {
-      send(res, {
-        status: 413,
-        headers: { "Content-Type": "application/json" },
-        body: encodeJson(errorBody("request body too large", "invalid_request_error", "body_too_large")),
-      });
-      return;
-    }
     const target = req.url ?? "/";
+    const route = routeLabel(pathOf(target));
+    const body = await readBody(req, maxBodyBytes);
+    if (!body) return refuse(res, route, 413, "body_too_large", "request body too large");
+    const address = clientAddress(req);
+    if (!perAddress.allow(address)) {
+      return refuse(res, route, 429, "rate_limited", "too many requests from this address", {
+        "Retry-After": String(perAddress.retryAfter(address)),
+      });
+    }
+    const paid = route === "chat" && req.headers["payment-signature"] !== undefined;
+    if (paid && !paidSlots.tryAcquire()) {
+      return refuse(res, route, 503, "service_busy", "the service is at capacity", { "Retry-After": "2" });
+    }
+    try {
+      await serveRequest(req, res, target, body);
+    } finally {
+      if (paid) paidSlots.release();
+    }
+  }
+
+  async function serveRequest(req: IncomingMessage, res: ServerResponse, target: string, body: Uint8Array) {
     const request: GateRequest = {
       method: req.method ?? "GET",
       target,
