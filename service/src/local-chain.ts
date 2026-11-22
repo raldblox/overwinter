@@ -34,6 +34,22 @@ const json = (status: number, value: unknown): HandlerResult => ({
   ),
 });
 
+/**
+ * PQ-402's in-memory chain keeps the time it was created at. Payments carry
+ * times from the payer's clock (a pq-erc20 payment is valid from 30 s before
+ * it), so on a service that has run longer than that every fUSD payment
+ * would be "not yet valid". This one moves its clock forward to wall time
+ * whenever the time is read, as a real chain's blocks do.
+ */
+class WallClockChain extends MemoryChain {
+  override async now(): Promise<number> {
+    const chainTime = await super.now();
+    const wallTime = Math.floor(Date.now() / 1000);
+    if (wallTime > chainTime) this.advance(wallTime - chainTime);
+    return super.now();
+  }
+}
+
 export interface LocalBackend {
   chain: ChainReader;
   memory: MemoryChain;
@@ -46,7 +62,7 @@ export interface LocalBackend {
 
 /** A fresh in-memory chain with a gateway whose keys are random and registered. */
 export function localBackend(): LocalBackend {
-  const memory = new MemoryChain(LOCAL_ESCROW);
+  const memory = new WallClockChain(LOCAL_ESCROW);
   const address = toHex(crypto.getRandomValues(new Uint8Array(20)));
   const mldsa = mldsaKeyPair();
   const seal = generateSealKeys();

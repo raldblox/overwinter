@@ -1,10 +1,11 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { generateSealKeys, mldsaKeyPair, mldsaSign } from "@pq402/core";
 import { qorechainTestnet } from "@pq402/scheme-qorechain";
 import { createService } from "../src/app.js";
 import { localBackend, registrationMessage } from "../src/local-chain.js";
+import { createPq402Fetch } from "@pq402/client";
 import { DEFAULT_PRICES } from "../src/prices.js";
 import { LocalModel } from "../src/providers/local.js";
 
@@ -84,5 +85,40 @@ describe("local chain routes", () => {
     ).toBe(400);
     expect((await fetch(`${origin}/local-chain/positions/9`)).status).toBe(404);
     expect((await post(`${origin}/local-chain/nothing`, {})).status).toBe(404);
+  });
+
+  it("keeps the in-memory chain's clock on wall time, so fUSD payments work after 30 s", async () => {
+    const { backend, origin } = await start();
+    const address = "0x00000000000000000000000000000000000000d4";
+    const mldsa = mldsaKeyPair();
+    const seal = generateSealKeys();
+    await post(`${origin}/local-chain/accounts`, {
+      address,
+      mldsaPublicKey: b64(mldsa.publicKey),
+      kemPublicKey: b64(seal.mlkemPublicKey),
+      proof: b64(mldsaSign(mldsa.secretKey, registrationMessage(address, seal.mlkemPublicKey))),
+    });
+    await post(`${origin}/local-chain/escrow`, { payer: address, amount: "10000" });
+    // A pq-erc20 payment is valid from 30 s before the payer's clock; the service has been up for 2 minutes.
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 120_000 });
+    try {
+      const pay = createPq402Fetch({
+        payer: address,
+        mldsaSecretKey: mldsa.secretKey,
+        sealKeys: seal,
+        keys: backend.chain,
+        chainId: qorechainTestnet.chainId,
+        maxAmount: 5_000n,
+      });
+      const res = await pay(`${origin}/v1/chat/completions`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ messages: [{ role: "user", content: "two minutes later" }] }),
+      });
+      expect(res.status).toBe(200);
+      expect(res.payment?.requirements.scheme).toBe("pq-erc20");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
