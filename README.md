@@ -164,34 +164,68 @@ Docker build itself was not run.
 
 ## On the testnet
 
-QoreChain testnet (`qorechain-diana`, EVM chain id 9800), 22 November 2026.
-One account, `0x825c2e0282c4681fad2f99F514d3D3003cd27432`
+QoreChain testnet (`qorechain-diana`, EVM chain id 9800). One account,
+`0x825c2e0282c4681fad2f99F514d3D3003cd27432`
 (`qor1sfwzuq5zc35pltf0n863f57nqq7dyapj6gqlyg`), played every part: position
-owner, agent (the position's beneficiary, with registered ML-DSA-87 and
-ML-KEM-1024 keys) and service (paid, relaying and paying gas), so every
-payment returned to it. Vault: Perennial's no-yield vault
-`0x76DAC5461fF361f911e5F39810c9455a6180C180`; asset fUSD
-`0x97143B771D34ddb9130b807b135Ae675A5a963CA`. Steps from
-[`service/scripts/testnet.ts`](service/scripts/testnet.ts):
+owner, agent (with registered ML-DSA-87 and ML-KEM-1024 keys) and service
+(paid, relaying settlements and paying their gas), so every payment
+returned to it. The answers came from the local model. Each step is a
+command of [`service/scripts/testnet.ts`](service/scripts/testnet.ts)
+([quickstart](docs/quickstart.md#2-on-the-qorechain-testnet)).
+
+### Both ways to pay, 22 November 2026
+
+Perennial's accelerated demo vault
+`0x496AAa4D585B97c8a26095D97Af4bBfAd473798c` (its rate is simulated for
+demonstrations and is never a return), PQ-402's escrow
+`0xb7384fe171670fba5af74fc8f5aa99ef084025cd`, fUSD
+`0x97143B771D34ddb9130b807b135Ae675A5a963CA`.
 
 | Step | Transaction | Gas |
 |---|---|---|
-| EVM window, scoped to the vault and fUSD, 10 txs | `1F7B313542234B52016615861DE511CE5624EC0FEAB29510318ED6E128F7684E` | native |
-| approve 1.01 fUSD (exact) | `0x5dffcd5cc027cd24c93e961f7dde5be295ea5d8eb7aed5f5a24a078a879e4ef3` | 46,330 |
-| open position 1, 1 fUSD, owner may close | `0xc75a8cbc16932f04f93a33c1331b3d80eaafeb900a56540d366643d59d496672` | 337,545 |
-| fund its buffer with 0.01 fUSD | `0x76b78d35041965ca89fb18896c2272ed293fc076b5677732c40dce3e101120a0` | 100,000 |
-| paid call 1: `spend` 0.002 fUSD, relayed by the service | `0xf8c32a815791aa8ace77264ecc92cb5fbe8b1c15bf21e122ea6c596cf31e4bb5` | 277,687 |
-| paid call 2 | `0x48c8181d268c5fb1d3eba8b4a24f301bfc50f87979143f7a7d0b6aa3b86444a2` | 260,707 |
-| paid call 3 | `0x72b2c0dfe4038cadd7370ba67911c42ccead716953fef3fe14510a6854b18db7` | 260,731 |
-| `closeByOwner`, ML-DSA-87 signed | `0xd8c14acc62565524c6264440984c4324f7632c4c83c360363f2cf3db6c0b22db` | 250,198 |
-| window closed | `945E681F35A844CDF9AF2581010F8D7420DE79A3D4F07F2E564FB07FAC2E2A6A` | native |
+| EVM window, scoped to the vault, the escrow and fUSD | `57C3DDBFBD64AD4574CF0FA7683A0694A1D381B36C87EBD28F4A4F7A6191A2EE` | native |
+| approve 1.006 fUSD to the vault | `0x0fb1a93f0cf27474065dfe3510d8863f3bf3abc38fe5f6a5e04d9e5a145efd25` | 46,330 |
+| open position 2, 1 fUSD, owner may close | `0x4608f826b92dc14bcf07b456bd69381a0fa5d8466e9136b09fd9f426f56870a3` | 300,000 |
+| fund its buffer, 0.006 fUSD | `0x2046f4f555e5af1cc2a91bdf1d6a4a2404d69e52ddec7cba18d95f0d31429267` | 100,000 |
+| approve 0.006 fUSD to the escrow | `0xf0842ebb5844f677dbfb8a710cc8bd266b1fe41a75f7d57ecf2b1c67570ae3a9` | 46,318 |
+| deposit 0.006 fUSD in the escrow | `0xb16d61aa6a9b25ee1cab14ee86622c456d45c9a2bd8ce1db383f3e9d9f7851f3` | 83,910 |
+| call 1, from the position: `Spent` 0.002 fUSD | `0xa4cfc0b4fd99e9132e0927ac0a4319d4d2f866b414582e44e0dca28fe9b98ec5` | 316,807 |
+| call 2, from the position | `0x9c865397b51a0a08d7e8c22c7979d56e6cfb885d36adf87eaba82a00b1849366` | 299,983 |
+| call 3, from the position | `0x21a3381d94edd7272dec510fa19516d519d0d2dfef073377985b5415b9a96ecb` | 299,887 |
+| call 4, from fUSD: `Settled` 0.002 fUSD | `0x546e6b5a04314344f94cc60c9d7b2d352c7b1f80a300325e7a2f322ae90f0f71` | 253,316 |
+| call 5, from fUSD | `0x26e1f8192b0f7843af7a25ba4fd489eac66416c475532ec77396fd97cdacaee8` | 253,280 |
+| call 6, from fUSD | `0xfb2b851bb457dd11126745e710b632c82b1f4786f8c11edd5ebb391a943dd379` | 243,848 |
+| `closeByOwner` position 2, ML-DSA-87 signed | `0x0c47b977000176a4e4715c348c08291ecef0e3459f02eda2ebac16dbb2197563` | 288,578 |
+| window closed | `6650A7E2510EB700BBE192CE64EC30018FDA9628D59643A91390130CCA020D9B` | native |
 
-Each paid call was sealed both ways and its receipt verified by the agent
-against the service's on-chain key. The answers came from the local model.
-Account balance: QOR 5.772295 → 5.417442 (fees), fUSD 219.09379 →
-219.09379. At the 112.5 gwei asked that day, a `spend` of about 261,000 gas
-costs about 0.029 QOR, which at the fUSD/QOR pool rate (about 0.081 fUSD
-per QOR) is more than the 0.002 fUSD call it settles; see
+Before the calls, an unpaid request got `402 Payment Required`. For each
+call the agent saw its prompt sealed, the receipt verified against the
+service's on-chain key and the answer opened, and the operator read the
+vault's `Spent` or the escrow's `Settled` event back from the transaction
+receipt (blocks 10,556,241 to 10,556,327). Account balance: QOR 5.112034 →
+4.656276 (fees); fUSD 219.09579 → 219.096933, the 0.001143 difference being
+the accelerated vault's simulated yield, returned with the principal.
+
+### First run, no-yield vault, 22 November 2026
+
+Vault `0x76DAC5461fF361f911e5F39810c9455a6180C180`, position 1: window
+`1F7B313542234B52016615861DE511CE5624EC0FEAB29510318ED6E128F7684E`, approve
+`0x5dffcd5cc027cd24c93e961f7dde5be295ea5d8eb7aed5f5a24a078a879e4ef3`, open
+`0xc75a8cbc16932f04f93a33c1331b3d80eaafeb900a56540d366643d59d496672`, fund
+`0x76b78d35041965ca89fb18896c2272ed293fc076b5677732c40dce3e101120a0`, three
+paid calls `0xf8c32a815791aa8ace77264ecc92cb5fbe8b1c15bf21e122ea6c596cf31e4bb5`
+(277,687 gas), `0x48c8181d268c5fb1d3eba8b4a24f301bfc50f87979143f7a7d0b6aa3b86444a2`
+(260,707), `0x72b2c0dfe4038cadd7370ba67911c42ccead716953fef3fe14510a6854b18db7`
+(260,731), close `0xd8c14acc62565524c6264440984c4324f7632c4c83c360363f2cf3db6c0b22db`,
+window closed `945E681F35A844CDF9AF2581010F8D7420DE79A3D4F07F2E564FB07FAC2E2A6A`.
+QOR 5.772295 → 5.417442; fUSD unchanged.
+
+### What a call costs to settle
+
+A Perennial `spend` used 260,000 to 317,000 gas and an escrow `settle`
+244,000 to 253,000. At the 112.5 gwei the testnet asked on 22 November,
+260,000 gas is about 0.029 QOR, which at the fUSD/QOR pool rate (about
+0.081 fUSD per QOR) is more than the 0.002 fUSD call it settles; see
 [ADR 001](docs/decisions/001-price-each-call-at-its-worst-case.md).
 
 There is no hosted instance; the service is self-hosted. The PQC

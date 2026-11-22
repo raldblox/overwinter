@@ -188,56 +188,81 @@
         agent.
       </p>
       <ul class="proof" id="proof">
-        <li><b>0.002 fUSD a call</b>, settled on the QoreChain testnet: the transactions are below.</li>
+        <li>
+          <b>0.002 fUSD a call</b>, settled on the QoreChain testnet from a Perennial position or from fUSD:
+          the transactions are below.
+        </li>
         <li><b>Paid with an ML-DSA-87 signature</b>, checked on chain against the agent's registered key.</li>
         <li><b>Prompt and answer sealed with ML-KEM-1024</b> to keys read from the chain.</li>
       </ul>
 
       <h2>A recorded run</h2>
       <p id="run-intro">
-        QoreChain testnet, 22 November 2026. One account played owner, agent and service, so every payment
-        returned to it. The answers came from the deterministic local model, not a language model.
+        QoreChain testnet, 22 November 2026: an unpaid call got 402, then six paid calls, three from a
+        position in Perennial's accelerated demo vault (a simulated rate, never a return) and three from fUSD
+        in PQ-402's escrow. One account played owner, agent and service, so every payment returned to it. The
+        answers came from the deterministic local model, not a language model.
       </p>
       <div class="table" id="run">
         <div class="row head"><span>Step</span><span>Transaction</span><span class="gas">Gas</span></div>
         <div class="row">
-          <span>EVM window, scoped to the vault and fUSD</span>
-          <span class="hash">1F7B313542234B52016615861DE511CE5624EC0FEAB29510318ED6E128F7684E</span>
+          <span>EVM window, scoped to the vault, the escrow and fUSD</span>
+          <span class="hash">57C3DDBFBD64AD4574CF0FA7683A0694A1D381B36C87EBD28F4A4F7A6191A2EE</span>
           <span class="gas">native</span>
         </div>
         <div class="row">
           <span>Open a Perennial position, 1 fUSD</span>
-          <span class="hash">0xc75a8cbc16932f04f93a33c1331b3d80eaafeb900a56540d366643d59d496672</span>
-          <span class="gas">337,545</span>
+          <span class="hash">0x4608f826b92dc14bcf07b456bd69381a0fa5d8466e9136b09fd9f426f56870a3</span>
+          <span class="gas">300,000</span>
         </div>
         <div class="row">
-          <span>Fund its buffer, 0.01 fUSD</span>
-          <span class="hash">0x76b78d35041965ca89fb18896c2272ed293fc076b5677732c40dce3e101120a0</span>
+          <span>Fund its buffer, 0.006 fUSD</span>
+          <span class="hash">0x2046f4f555e5af1cc2a91bdf1d6a4a2404d69e52ddec7cba18d95f0d31429267</span>
           <span class="gas">100,000</span>
         </div>
         <div class="row">
-          <span class="paid">Paid call 1: spend 0.002 fUSD</span>
-          <span class="hash">0xf8c32a815791aa8ace77264ecc92cb5fbe8b1c15bf21e122ea6c596cf31e4bb5</span>
-          <span class="gas">277,687</span>
+          <span>Deposit 0.006 fUSD in the escrow</span>
+          <span class="hash">0xb16d61aa6a9b25ee1cab14ee86622c456d45c9a2bd8ce1db383f3e9d9f7851f3</span>
+          <span class="gas">83,910</span>
         </div>
         <div class="row">
-          <span class="paid">Paid call 2</span>
-          <span class="hash">0x48c8181d268c5fb1d3eba8b4a24f301bfc50f87979143f7a7d0b6aa3b86444a2</span>
-          <span class="gas">260,707</span>
+          <span class="paid">Call 1, from the position: Spent 0.002 fUSD</span>
+          <span class="hash">0xa4cfc0b4fd99e9132e0927ac0a4319d4d2f866b414582e44e0dca28fe9b98ec5</span>
+          <span class="gas">316,807</span>
         </div>
         <div class="row">
-          <span class="paid">Paid call 3</span>
-          <span class="hash">0x72b2c0dfe4038cadd7370ba67911c42ccead716953fef3fe14510a6854b18db7</span>
-          <span class="gas">260,731</span>
+          <span class="paid">Call 2, from the position</span>
+          <span class="hash">0x9c865397b51a0a08d7e8c22c7979d56e6cfb885d36adf87eaba82a00b1849366</span>
+          <span class="gas">299,983</span>
+        </div>
+        <div class="row">
+          <span class="paid">Call 3, from the position</span>
+          <span class="hash">0x21a3381d94edd7272dec510fa19516d519d0d2dfef073377985b5415b9a96ecb</span>
+          <span class="gas">299,887</span>
+        </div>
+        <div class="row">
+          <span class="paid">Call 4, from fUSD: Settled 0.002 fUSD</span>
+          <span class="hash">0x546e6b5a04314344f94cc60c9d7b2d352c7b1f80a300325e7a2f322ae90f0f71</span>
+          <span class="gas">253,316</span>
+        </div>
+        <div class="row">
+          <span class="paid">Call 5, from fUSD</span>
+          <span class="hash">0x26e1f8192b0f7843af7a25ba4fd489eac66416c475532ec77396fd97cdacaee8</span>
+          <span class="gas">253,280</span>
+        </div>
+        <div class="row">
+          <span class="paid">Call 6, from fUSD</span>
+          <span class="hash">0xfb2b851bb457dd11126745e710b632c82b1f4786f8c11edd5ebb391a943dd379</span>
+          <span class="gas">243,848</span>
         </div>
         <div class="row">
           <span>Close the position, ML-DSA-87 signed</span>
-          <span class="hash">0xd8c14acc62565524c6264440984c4324f7632c4c83c360363f2cf3db6c0b22db</span>
-          <span class="gas">250,198</span>
+          <span class="hash">0x0c47b977000176a4e4715c348c08291ecef0e3459f02eda2ebac16dbb2197563</span>
+          <span class="gas">288,578</span>
         </div>
         <div class="row">
           <span>Close the window</span>
-          <span class="hash">945E681F35A844CDF9AF2581010F8D7420DE79A3D4F07F2E564FB07FAC2E2A6A</span>
+          <span class="hash">6650A7E2510EB700BBE192CE64EC30018FDA9628D59643A91390130CCA020D9B</span>
           <span class="gas">native</span>
         </div>
       </div>
