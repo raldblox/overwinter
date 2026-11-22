@@ -152,4 +152,18 @@ describe("the real entry points", () => {
     expect(out).toMatch(/transaction 0x[0-9a-f]{64} \(in-memory chain/);
     expect(out).toContain("position 1 can still spend 0.008 fUSD");
   }, 60_000);
+
+  it("`pnpm demo` runs the whole flow: 402, both schemes, sealed answers, operator view", async () => {
+    const demo = run("scripts/demo.ts", {});
+    let out = "";
+    demo.stdout!.on("data", (d: Buffer) => (out += d.toString()));
+    demo.stderr!.on("data", (d: Buffer) => (out += d.toString()));
+    const code = await new Promise<number | null>((r) => demo.on("exit", r));
+    expect(code, out).toBe(0);
+    expect(out).toContain("402 Payment Required: pq-perennial 0.002 fUSD, pq-erc20 0.002 fUSD");
+    expect(out).toMatch(/paid 0\.002 fUSD with pq-perennial, transaction 0x[0-9a-f]{64}/);
+    expect(out).toMatch(/paid 0\.002 fUSD with pq-erc20, transaction 0x[0-9a-f]{64}/);
+    expect(out).toContain("settled: 1 pq-perennial, 1 pq-erc20");
+    expect(out).toContain("service account received 0.004 fUSD");
+  }, 60_000);
 });

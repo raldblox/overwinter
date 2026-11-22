@@ -17,6 +17,9 @@ importers:
       '@types/node':
         specifier: ^24.19.2
         version: 24.19.2
+      '@x402/core':
+        specifier: 2.31.0
+        version: 2.31.0
       eslint:
         specifier: ^9.39.5
         version: 9.39.5
