@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Overwinter: inference an agent pays for per call</title>
+    <meta
+      name="description"
+      content="Inference an agent pays for per call, with no account and no API key. The answer is sealed to the agent."
+    />
+    <meta property="og:title" content="Overwinter" />
+    <meta
+      property="og:description"
+      content="Inference an agent pays for per call, with no account and no API key. The answer is sealed to the agent."
+    />
+    <meta property="og:image" content="social.png" />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64" />
+    <style>
+      :root {
+        --bg: #0e1116;
+        --panel: #151a21;
+        --line: #252c36;
+        --text: #e7ebf0;
+        --muted: #98a2b0;
+        --accent: #8fd3ff;
+        --ok: #8be0a4;
+        --mono: ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace;
+        --sans: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font: 16px/1.55 var(--sans);
+      }
+      main {
+        max-width: 980px;
+        margin: 0 auto;
+        padding: 56px 20px 80px;
+      }
+      h1 {
+        font-size: 15px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--accent);
+        margin: 0 0 18px;
+      }
+      .claim {
+        font-size: clamp(28px, 4.6vw, 44px);
+        line-height: 1.15;
+        font-weight: 650;
+        margin: 0 0 28px;
+        max-width: 24ch;
+      }
+      .proof {
+        list-style: none;
+        padding: 0;
+        margin: 0 0 48px;
+        display: grid;
+        gap: 10px;
+      }
+      .proof li {
+        padding-left: 26px;
+        position: relative;
+        color: var(--muted);
+      }
+      .proof li::before {
+        content: "";
+        position: absolute;
+        left: 4px;
+        top: 0.6em;
+        width: 9px;
+        height: 9px;
+        border-radius: 2px;
+        background: var(--ok);
+      }
+      .proof b {
+        color: var(--text);
+        font-weight: 600;
+      }
+      h2 {
+        font-size: 20px;
+        margin: 48px 0 12px;
+      }
+      p {
+        color: var(--muted);
+        max-width: 70ch;
+      }
+      .table {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        overflow: hidden;
+        background: var(--panel);
+      }
+      .row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) 90px;
+        gap: 14px;
+        padding: 11px 16px;
+        border-top: 1px solid var(--line);
+        align-items: baseline;
+      }
+      .row:first-child {
+        border-top: 0;
+      }
+      .row.head {
+        color: var(--muted);
+        font-size: 13px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+      }
+      .hash {
+        font-family: var(--mono);
+        font-size: 12.5px;
+        color: var(--accent);
+        overflow-wrap: anywhere;
+      }
+      .gas {
+        font-family: var(--mono);
+        font-size: 13px;
+        color: var(--muted);
+        text-align: right;
+      }
+      .paid {
+        color: var(--text);
+      }
+      pre {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 16px 18px;
+        overflow-x: auto;
+        font: 13.5px/1.6 var(--mono);
+        color: #d5dde6;
+      }
+      .k {
+        color: #c8a2ff;
+      }
+      .s {
+        color: #a9e3a1;
+      }
+      .c {
+        color: #6f7a88;
+      }
+      .note {
+        font-size: 14px;
+      }
+      a {
+        color: var(--accent);
+      }
+      footer {
+        margin-top: 64px;
+        padding-top: 20px;
+        border-top: 1px solid var(--line);
+        display: flex;
+        flex-wrap: wrap;
+        gap: 22px;
+        font-size: 14px;
+      }
+      @media (max-width: 640px) {
+        main {
+          padding: 36px 16px 64px;
+        }
+        .row {
+          grid-template-columns: 1fr;
+          gap: 4px;
+        }
+        .row.head {
+          display: none;
+        }
+        .gas {
+          text-align: left;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Overwinter</h1>
+      <p class="claim">
+        Inference an agent pays for per call, with no account and no API key. The answer is sealed to the
+        agent.
+      </p>
+      <ul class="proof" id="proof">
+        <li><b>0.002 fUSD a call</b>, settled on the QoreChain testnet: the transactions are below.</li>
+        <li><b>Paid with an ML-DSA-87 signature</b>, checked on chain against the agent's registered key.</li>
+        <li><b>Prompt and answer sealed with ML-KEM-1024</b> to keys read from the chain.</li>
+      </ul>
+
+      <h2>A recorded run</h2>
+      <p id="run-intro">
+        QoreChain testnet, 22 November 2026. One account played owner, agent and service, so every payment
+        returned to it. The answers came from the deterministic local model, not a language model.
+      </p>
+      <div class="table" id="run">
+        <div class="row head"><span>Step</span><span>Transaction</span><span class="gas">Gas</span></div>
+        <div class="row">
+          <span>EVM window, scoped to the vault and fUSD</span>
+          <span class="hash">1F7B313542234B52016615861DE511CE5624EC0FEAB29510318ED6E128F7684E</span>
+          <span class="gas">native</span>
+        </div>
+        <div class="row">
+          <span>Open a Perennial position, 1 fUSD</span>
+          <span class="hash">0xc75a8cbc16932f04f93a33c1331b3d80eaafeb900a56540d366643d59d496672</span>
+          <span class="gas">337,545</span>
+        </div>
+        <div class="row">
+          <span>Fund its buffer, 0.01 fUSD</span>
+          <span class="hash">0x76b78d35041965ca89fb18896c2272ed293fc076b5677732c40dce3e101120a0</span>
+          <span class="gas">100,000</span>
+        </div>
+        <div class="row">
+          <span class="paid">Paid call 1: spend 0.002 fUSD</span>
+          <span class="hash">0xf8c32a815791aa8ace77264ecc92cb5fbe8b1c15bf21e122ea6c596cf31e4bb5</span>
+          <span class="gas">277,687</span>
+        </div>
+        <div class="row">
+          <span class="paid">Paid call 2</span>
+          <span class="hash">0x48c8181d268c5fb1d3eba8b4a24f301bfc50f87979143f7a7d0b6aa3b86444a2</span>
+          <span class="gas">260,707</span>
+        </div>
+        <div class="row">
+          <span class="paid">Paid call 3</span>
+          <span class="hash">0x72b2c0dfe4038cadd7370ba67911c42ccead716953fef3fe14510a6854b18db7</span>
+          <span class="gas">260,731</span>
+        </div>
+        <div class="row">
+          <span>Close the position, ML-DSA-87 signed</span>
+          <span class="hash">0xd8c14acc62565524c6264440984c4324f7632c4c83c360363f2cf3db6c0b22db</span>
+          <span class="gas">250,198</span>
+        </div>
+        <div class="row">
+          <span>Close the window</span>
+          <span class="hash">945E681F35A844CDF9AF2581010F8D7420DE79A3D4F07F2E564FB07FAC2E2A6A</span>
+          <span class="gas">native</span>
+        </div>
+      </div>
+      <p class="note">
+        Account <span class="hash">qor1sfwzuq5zc35pltf0n863f57nqq7dyapj6gqlyg</span>. Hashes beginning
+        <code>0x</code> are EVM transactions; the others are native.
+      </p>
+
+      <h2>Point an OpenAI client at it</h2>
+      <p>
+        There is no hosted endpoint: run your own (<code>pnpm service</code> or the container). The agent
+        keeps the official SDK and swaps its <code>fetch</code> for PQ-402's, which answers the 402, signs the
+        payment and opens the sealed answer.
+      </p>
+      <pre><span class="k">import</span> OpenAI <span class="k">from</span> <span class="s">"openai"</span>;
+<span class="k">import</span> { createAgent } <span class="k">from</span> <span class="s">"./agent/src/agent.js"</span>;
+
+<span class="c">// The agent's own keys and position; no account, no API key.</span>
+<span class="k">const</span> agent = createAgent({
+  serviceUrl: <span class="s">"http://127.0.0.1:4020"</span>,
+  identity, keys, positionId: 1n,
+  maxPrice: 5_000n, <span class="c">// never more than 0.005 fUSD a call</span>
+});
+<span class="k">const</span> answer = <span class="k">await</span> agent.ask(<span class="s">"What does one call cost?"</span>);
+console.log(answer.text, answer.payment.settlement.transaction);
+
+<span class="c">// Underneath: new OpenAI({ apiKey: "none", baseURL: ".../m/overwinter-local/v1",</span>
+<span class="c">//                         fetch: pq402Fetch, maxRetries: 0 })</span></pre>
+
+      <h2>Run it yourself</h2>
+      <pre>git clone https://github.com/raldblox/overwinter.git
+cd overwinter
+pnpm install &amp;&amp; pnpm build &amp;&amp; pnpm test
+pnpm demo   <span class="c"># service, 402, pay from a position and from fUSD, sealed answers</span></pre>
+
+      <h2>What is real here</h2>
+      <p>
+        The signatures and sealing are real in every mode. <code>pnpm demo</code> runs on an in-memory model
+        of the chain; the run above is on the QoreChain testnet, whose PQC precompiles and key registry are
+        not on mainnet. The local model is a deterministic stand-in that reports what it received; with an
+        upstream key the service sells a hosted model instead. fUSD and QOR are test tokens.
+      </p>
+
+      <footer>
+        <a href="https://github.com/raldblox/overwinter">Overwinter on GitHub</a>
+        <a href="https://github.com/raldblox/pq-402">PQ-402</a>
+        <a href="https://github.com/raldblox/perennial">Perennial</a>
+      </footer>
+    </main>
+  </body>
+</html>
