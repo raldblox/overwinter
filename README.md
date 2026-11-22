@@ -1,11 +1,13 @@
 # Overwinter
 
-**Model calls an AI agent pays for itself, one call at a time, with no
-account and no API key.** Overwinter is an inference service with an
-OpenAI-compatible endpoint. Each call costs a fixed price, quoted up front
+**Inference an agent pays for per call, with no account and no API key;
+the answer is sealed to the agent.** Overwinter is an inference service with
+an OpenAI-compatible endpoint. Each call costs a fixed price, quoted up front
 (0.002 fUSD for the default model). The agent pays it from its own budget
 on QoreChain with a post-quantum signature, and gets its answer back
 encrypted to a key only it holds.
+
+![Overwinter: the claim beside a recorded testnet run](docs/cover.png)
 
 ## What it does
 
@@ -125,7 +127,9 @@ Not supported: streaming (an answer is sealed and settled whole), tools,
 
 ## Quickstart
 
-Node 22.9 or later (checked on Node 24) and pnpm 10. Run as written on 22 November 2026:
+The whole flow, locally and on the testnet, step by step:
+[docs/quickstart.md](docs/quickstart.md). The short version, with Node 22.9 or
+later (checked on Node 24) and pnpm 10, run as written on 22 November 2026:
 
 ```bash
 git clone https://github.com/raldblox/overwinter.git
@@ -140,6 +144,10 @@ pnpm service
 # terminal 2: a fresh agent registers its keys, gets a position with
 # 0.01 fUSD, and pays for each question
 pnpm agent "What does one call cost?" "And a second one?"
+
+# or everything in one process: 402, pay from a position and from fUSD,
+# sealed answers, what the operator saw settle
+pnpm demo
 ```
 
 Local mode runs PQ-402's in-memory model of the chain: the ML-DSA-87
@@ -196,7 +204,9 @@ testnet, not on mainnet.
 |---|---|
 | [`service/`](service) | the HTTP service: price list, providers, payment gate, limits, retries, logs, metrics, local and testnet modes |
 | [`agent/`](agent) | the reference agent: own keys, OpenAI SDK over PQ-402, pays from a Perennial position |
-| [`test/`](test) | end to end: the agent against the local service, including the real entry points |
+| [`test/`](test) | end to end: the agent against the local service, including the real entry points and `pnpm demo` |
+| [`scripts/`](scripts) | `demo.ts`, the whole flow in one process; `brand.ts`, the cover and link preview |
+| [`site/`](site) | the static demo page: the recorded run and how to point a client at an instance |
 | [`docs/decisions/`](docs/decisions) | pricing, settlement, upstream payment, logging, limits |
 | [`docs/threat-model.md`](docs/threat-model.md) | what is defended and what is not |
 
