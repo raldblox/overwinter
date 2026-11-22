@@ -1,0 +1,27 @@
+{
+  "name": "@overwinter/agent",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A reference agent that pays Overwinter per call from its own Perennial position, with its own ML-DSA-87 key.",
+  "license": "MIT",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "start": "tsx --env-file-if-exists=../.env src/cli.ts"
+  },
+  "dependencies": {
+    "@pq402/client": "0.2.0",
+    "@pq402/core": "0.2.0",
+    "@pq402/scheme-qorechain": "0.2.0",
+    "@qorechain/qoreseal": "0.1.0",
+    "@qorechain/sdk": "0.14.0",
+    "openai": "7.62.0",
+    "viem": "^2.40.0"
+  },
+  "devDependencies": {
+    "@overwinter/service": "workspace:*"
+  }
+}

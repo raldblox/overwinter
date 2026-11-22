@@ -16,7 +16,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "service": "pnpm --filter @overwinter/service run dev"
+    "service": "pnpm --filter @overwinter/service run dev",
+    "agent": "pnpm --filter @overwinter/agent run start"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

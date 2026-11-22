@@ -33,6 +33,34 @@ importers:
         specifier: ^3.2.7
         version: 3.2.7(@types/node@24.19.2)(tsx@4.23.15)
 
+  agent:
+    dependencies:
+      '@pq402/client':
+        specifier: 0.2.0
+        version: 0.2.0(typescript@5.9.3)(zod@4.6.7)
+      '@pq402/core':
+        specifier: 0.2.0
+        version: 0.2.0(typescript@5.9.3)(zod@4.6.7)
+      '@pq402/scheme-qorechain':
+        specifier: 0.2.0
+        version: 0.2.0(typescript@5.9.3)(zod@4.6.7)
+      '@qorechain/qoreseal':
+        specifier: 0.1.0
+        version: 0.1.0
+      '@qorechain/sdk':
+        specifier: 0.14.0
+        version: 0.14.0(viem@2.58.4(typescript@5.9.3)(zod@4.6.7))
+      openai:
+        specifier: 7.62.0
+        version: 7.62.0(ws@8.21.0)(zod@4.6.7)
+      viem:
+        specifier: ^2.40.0
+        version: 2.58.4(typescript@5.9.3)(zod@4.6.7)
+    devDependencies:
+      '@overwinter/service':
+        specifier: workspace:*
+        version: link:../service
+
   service:
     dependencies:
       '@pq402/core':
@@ -1065,6 +1093,33 @@ packages:
     resolution: {integrity: sha512-NuAESUOUMrlIXOfHKzD6bpPu3tYt3xvjNdRIQ+FeT0lNb4K8WR70CaDxhuNguS2XG+GjkyMwOzsN5ZktImfhLA==}
     engines: {node: '>= 0.4'}
 
+  openai@7.62.0:
+    resolution: {integrity: sha512-dehzgY2anBfU3H+FfWHCVjhb9ZRYzahzNpvmMExTmMaeU11i51NJIMJPDctgLiP4+pCh53KIsLVQ66ucKyDNMA==}
+    engines: {node: '>=22.0.0'}
+    peerDependencies:
+      '@aws-sdk/credential-provider-node': '>=3.972.0 <4'
+      '@smithy/hash-node': '>=4.3.0 <5'
+      '@smithy/signature-v4': '>=5.4.0 <6'
+      google-auth-library: '>=9.15.1 <12'
+      undici: '>=5 <9'
+      ws: ^8.21.0
+      zod: ^3.25 || ^4.0
+    peerDependenciesMeta:
+      '@aws-sdk/credential-provider-node':
+        optional: true
+      '@smithy/hash-node':
+        optional: true
+      '@smithy/signature-v4':
+        optional: true
+      google-auth-library:
+        optional: true
+      undici:
+        optional: true
+      ws:
+        optional: true
+      zod:
+        optional: true
+
   optionator@0.9.4:
     resolution: {integrity: sha512-6IpQ7mKUxRcZNLIObR0hz7lxsapSSIYNZJwXPGeF0mTVqGKFIXj1DQcMoT22S3ROcLyY/rz0PWaWZ9ayWmad9g==}
     engines: {node: '>= 0.8.0'}
@@ -1823,7 +1878,7 @@ snapshots:
       '@cosmjs/proto-signing': 0.39.0
       '@cosmjs/stargate': 0.39.0
       '@cosmjs/tendermint-rpc': 0.39.0
-      '@noble/curves': 1.9.1
+      '@noble/curves': 1.9.7
       '@noble/hashes': 1.8.0
       '@qorechain/evm': 0.14.0(viem@2.58.4(typescript@5.9.3)(zod@4.6.7))
       '@qorechain/pqc': 0.2.3
@@ -1925,7 +1980,7 @@ snapshots:
 
   '@scure/bip32@1.7.0':
     dependencies:
-      '@noble/curves': 1.9.1
+      '@noble/curves': 1.9.7
       '@noble/hashes': 1.8.0
       '@scure/base': 1.2.6
 
@@ -2449,6 +2504,11 @@ snapshots:
   natural-compare@1.4.0: {}
 
   object-keys@1.1.1: {}
+
+  openai@7.62.0(ws@8.21.0)(zod@4.6.7):
+    optionalDependencies:
+      ws: 8.21.0
+      zod: 4.6.7
 
   optionator@0.9.4:
     dependencies:
