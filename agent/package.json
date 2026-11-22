@@ -20,8 +20,5 @@
     "@qorechain/sdk": "0.14.0",
     "openai": "7.62.0",
     "viem": "^2.40.0"
-  },
-  "devDependencies": {
-    "@overwinter/service": "workspace:*"
   }
 }
