@@ -13,6 +13,8 @@
     "start": "tsx --env-file-if-exists=../.env src/cli.ts"
   },
   "dependencies": {
+    "@noble/curves": "^1.9.7",
+    "@noble/hashes": "^1.8.0",
     "@pq402/client": "0.2.0",
     "@pq402/core": "0.2.0",
     "@pq402/scheme-qorechain": "0.2.0",

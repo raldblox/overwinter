@@ -44,6 +44,12 @@ importers:
 
   agent:
     dependencies:
+      '@noble/curves':
+        specifier: ^1.9.7
+        version: 1.9.7
+      '@noble/hashes':
+        specifier: ^1.8.0
+        version: 1.8.0
       '@pq402/client':
         specifier: 0.2.0
         version: 0.2.0(typescript@5.9.3)(zod@4.6.7)
