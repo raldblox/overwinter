@@ -1,6 +1,6 @@
 {
   "name": "@pq-apps/overwinter",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "An inference service agents pay per call, with no account and no API key: OpenAI-compatible chat completions behind HTTP 402, paid with ML-DSA-87 signed payments on QoreChain, answers sealed with ML-KEM-1024.",
   "license": "MIT",
   "type": "module",

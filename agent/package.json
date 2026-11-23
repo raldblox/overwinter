@@ -1,6 +1,6 @@
 {
   "name": "@pq-apps/overwinter-agent",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A paying client for Overwinter: the OpenAI SDK over a PQ-402 paying fetch, with the agent's own keys and an allowance under QoreChain's spending rules.",
   "license": "MIT",
   "type": "module",

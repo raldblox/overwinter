@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-11-23
+
+### Changed
+
+- PQ-402 packages (`@pq402/core`, `@pq402/scheme-qorechain`, `@pq402/server`,
+  `@pq402/client`) moved together to 0.2.1, whose settler sizes the gas of a
+  settlement from an estimate instead of a fixed limit.
+
+## [0.1.0] - 2026-11-23
+
 ### Added
 
 - Decisions on pricing, settlement timing, paying upstream providers,
@@ -41,12 +51,6 @@ All notable changes to this project are documented here. The format follows
   rule refused by the chain, two calls paid by the agent.
 - Publish-ready packages `@pq-apps/overwinter` and
   `@pq-apps/overwinter-agent` (not published).
-
-### Changed
-
-- PQ-402 packages (`@pq402/core`, `@pq402/scheme-qorechain`, `@pq402/server`,
-  `@pq402/client`) moved together to 0.2.1, whose settler sizes the gas of a
-  settlement from an estimate instead of a fixed limit.
 
 ### Fixed
 
