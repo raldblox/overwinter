@@ -34,7 +34,16 @@ All notable changes to this project are documented here. The format follows
 - A static demo page (`site/`) and `pnpm brand` for the cover, link preview
   and favicon.
 
+- The agent's allowance: a key linked to the owner's account under the
+  chain's spending rules, which can only credit the agent's escrow balance
+  (ADR 006), with its testnet steps; not yet run on the testnet.
+- Publish-ready packages `@pq-apps/overwinter` and
+  `@pq-apps/overwinter-agent` (not published).
+
 ### Fixed
+
+- The local chain's clock now follows wall time: a local service that had run
+  for more than 30 s refused every fUSD payment as not yet valid.
 
 - A call refused after its payment was verified no longer blocks the
   agent's next payment from the same position for up to two minutes.

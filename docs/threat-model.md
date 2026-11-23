@@ -30,6 +30,8 @@ This document covers the service built on it.
 | A dropped connection makes the agent pay twice | Identical retry of a paid request returns the kept sealed answer | ADR 002 |
 | A refused call locks the agent's position | Unsettled replay keys are released, so the next payment with the same nonce is accepted | `service/src/app.ts` |
 | Logs or metrics leak content | Only payment facts and sizes are logged; metrics carry no payer labels; upstream error bodies are dropped | ADR 004 |
+| A stolen allowance key empties the owner's account | The chain's spending rule: fUSD only, capped per execution and per UTC day, only the escrow's `depositFor`, until an expiry; the owner revokes the key at once; the escrow allowance is a further ceiling | ADR 006 |
+| The allowance key calls something else with the owner's funds | `allowed_evm_calls` lists one target and selector; the key has only the `evm` permission and cannot manage keys | ADR 006 |
 | The upstream key leaks | Read from the environment only, sent only to the configured upstream, never logged; `.env` is git-ignored | ADR 003 |
 
 ## Not defended, or only partly
@@ -60,6 +62,11 @@ This document covers the service built on it.
 - **Gas versus price.** On the testnet today one settlement costs more in QOR
   than a 0.002 fUSD call earns (ADR 001). An operator who does not price gas
   in loses money on every call.
+- **The allowance key is classical.** It is an ed25519 key: a future quantum
+  attacker who recovers it can move at most the daily limit into the agent's
+  escrow balance per day until the link expires (at most 30 days) or is
+  revoked. Payments themselves stay ML-DSA-87 signed. Not yet run on the
+  testnet.
 - **PQ-402 version pin.** The fix that releases unsettled replay keys reaches
   into `@pq402/server` 0.2.0's gate; a test fails if a dependency update
   breaks it.
