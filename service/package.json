@@ -1,12 +1,49 @@
 {
-  "name": "@overwinter/service",
-  "version": "0.0.0",
-  "private": true,
-  "description": "The Overwinter inference service: an OpenAI-compatible endpoint paid per call through PQ-402.",
+  "name": "@pq-apps/overwinter",
+  "version": "0.1.0",
+  "description": "An inference service agents pay per call, with no account and no API key: OpenAI-compatible chat completions behind HTTP 402, paid with ML-DSA-87 signed payments on QoreChain, answers sealed with ML-KEM-1024.",
   "license": "MIT",
   "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/raldblox/overwinter.git",
+    "directory": "service"
+  },
+  "homepage": "https://github.com/raldblox/overwinter#readme",
+  "keywords": [
+    "openai",
+    "inference",
+    "x402",
+    "http-402",
+    "post-quantum",
+    "ml-dsa",
+    "ml-kem",
+    "qorechain",
+    "ai-agents"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "bin": {
+    "overwinter": "dist/main.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",

@@ -7,10 +7,10 @@ WORKDIR /src
 RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 COPY service/package.json service/
-RUN pnpm install --frozen-lockfile --filter @overwinter/service...
+RUN pnpm install --frozen-lockfile --filter @pq-apps/overwinter...
 COPY service/ service/
-RUN pnpm --filter @overwinter/service run build \
- && pnpm --filter @overwinter/service deploy --prod --legacy /out
+RUN pnpm --filter @pq-apps/overwinter run build \
+ && pnpm --filter @pq-apps/overwinter deploy --prod --legacy /out
 
 FROM node:24-slim
 WORKDIR /app

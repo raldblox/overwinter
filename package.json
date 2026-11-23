@@ -16,8 +16,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "service": "pnpm --filter @overwinter/service run dev",
-    "agent": "pnpm --filter @overwinter/agent run start",
+    "service": "pnpm --filter @pq-apps/overwinter run dev",
+    "agent": "pnpm --filter @pq-apps/overwinter-agent run start",
     "demo": "tsx scripts/demo.ts",
     "brand": "tsx scripts/brand.ts"
   },

@@ -1,12 +1,48 @@
 {
-  "name": "@overwinter/agent",
-  "version": "0.0.0",
-  "private": true,
-  "description": "A reference agent that pays Overwinter per call from its own Perennial position, with its own ML-DSA-87 key.",
+  "name": "@pq-apps/overwinter-agent",
+  "version": "0.1.0",
+  "description": "A paying client for Overwinter: the OpenAI SDK over a PQ-402 paying fetch, with the agent's own keys and an allowance under QoreChain's spending rules.",
   "license": "MIT",
   "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/raldblox/overwinter.git",
+    "directory": "agent"
+  },
+  "homepage": "https://github.com/raldblox/overwinter#readme",
+  "keywords": [
+    "openai",
+    "x402",
+    "post-quantum",
+    "ml-dsa",
+    "ml-kem",
+    "qorechain",
+    "ai-agents",
+    "spending-rules"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "bin": {
+    "overwinter-agent": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
