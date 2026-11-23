@@ -120,11 +120,13 @@ code in [`agent/src/allowance.ts`](agent/src/allowance.ts), tests in
 EVM window scoped to the escrow, the vault and fUSD, bounded in blocks,
 transactions and value.
 
-Status: built and unit-tested; **not yet run on the testnet** (the run needs
-QOR the test account does not have today). The steps are ready:
-`agent-fund`, `agent-register`, `agent-link`, `approve-escrow`,
-`agent-topup` (within the rule, and once beyond it to record the chain's
-refusal) and `run-agent` in [`service/scripts/testnet.ts`](service/scripts/testnet.ts).
+On the testnet, 23 November 2026: a top-up of 0.004 fUSD within the rule
+executed, a top-up of 0.006 fUSD was refused by the chain ("per-tx limit
+… exceeded (attempted 6000): spending limit exceeded"), and the agent's own
+account then paid two calls from what the allowance had deposited.
+[Hashes below](#the-agents-own-account-and-its-allowance-23-november-2026);
+steps `agent-fund`, `agent-register`, `agent-link`, `approve-escrow`,
+`agent-topup`, `run-agent` in [`service/scripts/testnet.ts`](service/scripts/testnet.ts).
 
 ## Quickstart
 
@@ -171,13 +173,48 @@ QoreChain testnet (`qorechain-diana`, EVM chain id 9800).
 
 | Address | What it is |
 |---|---|
-| `qor1sfwzuq5zc35pltf0n863f57nqq7dyapj6gqlyg` (`0x825c2e0282c4681fad2f99F514d3D3003cd27432`) | the service's account in the recorded runs (paid, relays settlements, pays gas); also played owner and agent there, so payments returned to it |
-| `qor1mru8pt69vrsenpad4rhe4gkldnpsel6sqvqhlg` (`0xd8f870af4560E19987adA8ef9Aa2Df6cc30cFF50`) | the reference agent's own account (keys not yet registered; see the status above) |
+| `qor1sfwzuq5zc35pltf0n863f57nqq7dyapj6gqlyg` (`0x825c2e0282c4681fad2f99F514d3D3003cd27432`) | the service's account (paid, relays settlements and top-ups, pays gas) and the agent's owner (links and funds the allowance); in the first two runs it also played the agent |
+| `qor1mru8pt69vrsenpad4rhe4gkldnpsel6sqvqhlg` (`0xd8f870af4560E19987adA8ef9Aa2Df6cc30cFF50`) | the reference agent's own account: its own registered ML-DSA-87 and ML-KEM-1024 keys; pays the service from its escrow deposit |
+| ed25519 `7a2341c35a44ee257a8b5bf4518982d6d5ea5a8bbc2776d89bd1ebe97afee00c` | the agent's allowance key, linked to the owner's account under the spending rule until 30 November 2026 |
 | `0xb7384fe171670fba5af74fc8f5aa99ef084025cd` | the escrow contract deposits are paid from |
 | `0x496AAa4D585B97c8a26095D97Af4bBfAd473798c` | the budget vault used for the budget payments (accelerated test rate) |
 | `0x97143B771D34ddb9130b807b135Ae675A5a963CA` | fUSD, the testnet dollar token |
 
 ## On the testnet
+
+### The agent's own account and its allowance, 23 November 2026
+
+The owner's account linked the agent's ed25519 allowance key with the rule
+fUSD only, 0.004 per execution, 0.01 per UTC day, only the escrow's
+`depositFor`, until 30 November 2026. The chain's own record, read back
+afterwards from `/qorechain/abstractaccount/v1/accounts/qor1sfwz…lyg/`:
+rule `overwinter-agent` with `denom_limits` per_tx 4000 / daily 10000 and
+`allowed_evm_calls` `0xB738…25cd/0x2f4f21e2`; authenticator ed25519
+`7a2341c3…e00c`, permission `evm`, expiry 1795997762. Each top-up was signed
+by that key and relayed by the owner's account; the agent's own account then
+paid the service.
+
+| Step | Transaction | Result |
+|---|---|---|
+| EVM window for the owner's account, scoped to the vault, the escrow and fUSD | `54DDEF5F8B359BCF6B0DD4A76275122A529FFEED67738BD9EF5FB49FF48F1D91` | opened |
+| owner sends the agent 0.3 QOR for its key registrations | `F3A3FF89FEEE4193FAD53E175B19923925C321146A48D783B1582D8846CE1669` | sent |
+| agent registers its ML-DSA-87 key, with proof of possession | `693F0844F07235925996E95BBCA162FD6B30F2C053604F4E499F73A6251E6A14` | registered, possession proven |
+| agent registers its ML-KEM-1024 key | `E0C8C12D80A5CC6D2EEB111F4DAEBDD9C7470ED59943219D747AA23DD64127DC` | registered |
+| owner links the allowance key with the spending rule | `7789DC8E32340D4A4271F178F720E9CA542570CEA6C9677A9638601BBCB0DE99` | linked |
+| owner approves the escrow for 0.02 fUSD | `0x7c07282ac5306e585c5f51be667eb02771289bfd232dd51990ce2e39687d5457` | 46,318 gas |
+| allowance key: `depositFor(agent, 0.004 fUSD)`, within the rule | `3E4C128E7D45DD54CD103D82AFB9FDE14EDA8F0E8DE745EF99D1B12985AD9D89` | executed; agent's escrow 0 → 0.004 fUSD |
+| allowance key: `depositFor(agent, 0.006 fUSD)`, above the rule | `A3F268B27F383616A8ADC4A28710E97731D6DDA3D100DFEADA26ADBD811857B4` | **refused by the chain**: "per-tx limit 4000erc20/0x9714…63CA exceeded (attempted 6000): spending limit exceeded"; escrow unchanged |
+| agent pays call 1 from its escrow: `Settled` 0.002 fUSD | `0xda2abaac93ddbcee941c289b58d7dcf19c54f5b49169919bcac838ca59c639f4` | 253,256 gas |
+| agent pays call 2 | `0x3f58d3a8cbcc5b2a017091086b002178d4067b96c1c27722e134411be8efd8c7` | 243,716 gas |
+| window closed | `6B5059FBCD19661DC5FCD45D89075D66AEE18DC873EFC8D1D04B4D4B2C72FF57` | closed |
+
+The refused execution is in a block like any other transaction (code 0) and
+the chain reports it as a failed execution with the event
+`abstractaccount_execution_failed`, consuming the key's nonce; nothing moved.
+Afterwards: the agent's escrow 0 fUSD, the owner's escrow allowance 0.016
+fUSD (only the executed 0.004 was drawn), the owner's fUSD 219.090933 (0.004
+out through the allowance, 0.004 back as the two payments), owner QOR
+13.57514 → 12.620268, agent QOR 0.3 → 0.1.
 
 ### Paying from a budget and from a deposit, 22 November 2026
 
@@ -236,9 +273,9 @@ more than the 0.002 fUSD call it settles; an operator prices gas in
 
 | Part | Tested | On the testnet |
 |---|---|---|
-| Paid chat completions, both ways to pay, sealing, receipts | unit and end-to-end tests over real HTTP (68 tests) | nine paid calls settled (above) |
+| Paid chat completions, both ways to pay, sealing, receipts | unit and end-to-end tests over real HTTP (68 tests) | eleven paid calls settled (above) |
 | Pricing, limits, retries, logs, metrics | unit and service tests | the service ran in testnet mode for the runs above |
-| The agent's allowance under the chain's spending rules | unit tests: rule, link messages and proof, signed top-up | not yet run |
+| The agent's allowance under the chain's spending rules | unit tests: rule, link messages and proof, signed top-up | linked; a top-up within the rule executed, one above it refused by the chain (above) |
 | Local mode | in-memory chain, real cryptography | n/a |
 
 The post-quantum precompiles and the key registry Overwinter relies on, and

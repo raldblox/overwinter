@@ -36,7 +36,9 @@ All notable changes to this project are documented here. The format follows
 
 - The agent's allowance: a key linked to the owner's account under the
   chain's spending rules, which can only credit the agent's escrow balance
-  (ADR 006), with its testnet steps; not yet run on the testnet.
+  (ADR 006), with its testnet steps; run on the testnet: the agent's own
+  account registered, the key linked, one top-up executed, one above the
+  rule refused by the chain, two calls paid by the agent.
 - Publish-ready packages `@pq-apps/overwinter` and
   `@pq-apps/overwinter-agent` (not published).
 

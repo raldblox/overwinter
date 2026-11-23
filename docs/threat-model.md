@@ -65,8 +65,8 @@ This document covers the service built on it.
 - **The allowance key is classical.** It is an ed25519 key: a future quantum
   attacker who recovers it can move at most the daily limit into the agent's
   escrow balance per day until the link expires (at most 30 days) or is
-  revoked. Payments themselves stay ML-DSA-87 signed. Not yet run on the
-  testnet.
+  revoked. Payments themselves stay ML-DSA-87 signed. On the testnet the
+  chain refused a top-up above the per-execution limit (README).
 - **PQ-402 version pin.** The fix that releases unsettled replay keys reaches
   into `@pq402/server` 0.2.0's gate; a test fails if a dependency update
   breaks it.
