@@ -17,6 +17,21 @@
  *                              the escrow; print what the operator sees on chain for each
  *   close <positionId>         closeByOwner, ML-DSA-87 signed: principal back to the owner
  *
+ * The agent's own account and its allowance (docs/decisions/006), with the
+ * agent's phrase in a second env file (AGENT_MNEMONIC, `--env-file=.env.agent`):
+ *
+ *   agent-keys                 write .env.agent with a new phrase if it has none; print addresses
+ *   agent-fund <QOR>           owner sends the agent QOR for its two key registrations
+ *   agent-register             the agent registers its ML-DSA-87 key (with proof of possession)
+ *                              and its ML-KEM-1024 key
+ *   agent-link <per> <day> <d> owner links the agent's allowance key: fUSD only, <per> per
+ *                              execution, <day> per UTC day, escrow.depositFor only, <d> days
+ *   approve-escrow <fUSD>      owner approves the escrow for at most this much
+ *   agent-topup <fUSD> [beyond] the agent's key credits its escrow from the owner's account,
+ *                              relayed by the owner; "beyond" skips the local check to show
+ *                              the chain refusing an amount above the rule
+ *   run-agent <calls>          start the service; the agent pays from its escrow
+ *
  * Defaults: Perennial's accelerated demo vault (a simulated rate, for
  * demonstrations, never a return) and PQ-402's escrow; override with
  * PERENNIAL_VAULT and ESCROW_ADDRESS.
@@ -33,11 +48,19 @@ import {
 import { evmWindowCost, evmWindowStatus } from "@qorechain/evm";
 import {
   EthNativeSigner,
+  buildRegisterPqcKeyMsg,
   closeEvmWindowMsg,
   deriveUnifiedAccount,
+  fetchAuthNonce,
+  fetchPqcStatus,
+  generateMnemonic,
   getNetwork,
+  msg,
   openEvmWindowMsg,
+  resolveEvmAuthDigestVersion,
+  signProofOfPossession,
 } from "@qorechain/sdk";
+import { existsSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import {
@@ -50,6 +73,7 @@ import {
   type PublicClient,
 } from "viem";
 import { createAgent } from "../../agent/src/agent.js";
+import { allowanceKey, linkMessages, topUpMessage, type AllowanceTerms } from "../../agent/src/allowance.js";
 import { createService } from "../src/app.js";
 import { identityFromMnemonic } from "../src/identity.js";
 import { jsonLogger } from "../src/observe.js";
@@ -108,12 +132,17 @@ async function guard(address: string, worstCaseQor: number) {
   console.log(`QOR ${have} (this step costs at most ${worstCaseQor})`);
 }
 
-async function broadcast(messages: Parameters<EthNativeSigner["sign"]>[0]["messages"]): Promise<string> {
-  const acc = await deriveUnifiedAccount(phrase(), 0);
+type Messages = Parameters<EthNativeSigner["sign"]>[0]["messages"];
+
+async function broadcast(
+  messages: Messages,
+  o: { mnemonic?: string; mode?: "hybrid" | "classical" } = {},
+): Promise<string> {
+  const acc = await deriveUnifiedAccount(o.mnemonic ?? phrase(), 0);
   const res = await fetch(`${REST}/cosmos/auth/v1beta1/accounts/${acc.cosmos}`);
   const body = (await res.json()) as { account?: Record<string, unknown> };
   const a = (body.account?.base_account ?? body.account ?? {}) as Record<string, string>;
-  const signer = new EthNativeSigner(acc, { signMode: "hybrid", rest: REST });
+  const signer = new EthNativeSigner(acc, { signMode: o.mode ?? "hybrid", rest: REST });
   const transport = await StargateClient.connect(net.endpoints.rpc);
   try {
     const out = await signer.signAndBroadcast(transport, {
@@ -123,6 +152,8 @@ async function broadcast(messages: Parameters<EthNativeSigner["sign"]>[0]["messa
       fee: { amount: [{ denom: "uqor", amount: "100000" }], gas: "800000" },
       messages,
     });
+    if (out.code !== 0)
+      throw new Error(`transaction ${out.transactionHash} failed: ${out.rawLog ?? out.code}`);
     return out.transactionHash;
   } finally {
     transport.disconnect();
@@ -411,6 +442,214 @@ async function close(positionArg?: string) {
   } as never);
 }
 
+// ---- the agent's own account and its allowance -------------------------------
+
+const AGENT_ENV = ".env.agent";
+
+function agentPhrase(): string {
+  const m = process.env.AGENT_MNEMONIC?.trim();
+  if (!m) throw new Error(`set AGENT_MNEMONIC: run agent-keys, then add --env-file=${AGENT_ENV}`);
+  return m;
+}
+
+function terms(perExecution: string, daily: string): AllowanceTerms {
+  return { escrow: ESCROW, perExecution: parseUnits(perExecution, 6), daily: parseUnits(daily, 6) };
+}
+
+async function agentKeys() {
+  if (!existsSync(AGENT_ENV)) {
+    writeFileSync(
+      AGENT_ENV,
+      `# The reference agent's own account. Never commit, never share.\nAGENT_MNEMONIC=${generateMnemonic(256)}\n`,
+      { mode: 0o600 },
+    );
+    console.log(`wrote ${AGENT_ENV}`);
+    process.loadEnvFile(AGENT_ENV);
+  }
+  const id = await identityFromMnemonic(agentPhrase());
+  console.log(`agent account ${id.address} (${id.qor})`);
+  console.log(`agent allowance key ed25519 ${toHex(allowanceKey(agentPhrase()).publicKey)}`);
+}
+
+async function agentFund(amount = "0.3") {
+  const owner = await identityFromMnemonic(phrase());
+  const agent = await identityFromMnemonic(agentPhrase());
+  const uqor = parseUnits(amount, 6);
+  if (uqor > 500_000n) throw new Error("this script sends at most 0.5 QOR to the agent");
+  await guard(owner.qor, 0.1 + Number(amount));
+  const m = {
+    typeUrl: "/cosmos.bank.v1beta1.MsgSend",
+    value: {
+      fromAddress: owner.qor,
+      toAddress: agent.qor,
+      amount: [{ denom: "uqor", amount: uqor.toString() }],
+    },
+  };
+  console.log(`sent ${amount} QOR to ${agent.qor}: ${await broadcast([m])}`);
+}
+
+async function agentRegister() {
+  const mnemonic = agentPhrase();
+  const acc = await deriveUnifiedAccount(mnemonic, 0);
+  const status = await fetchPqcStatus({ rest: REST, address: acc.cosmos });
+  if (status.registered) {
+    console.log("agent ML-DSA-87 key already registered");
+  } else {
+    const proofOfPossession = signProofOfPossession({
+      chainId: net.chainId,
+      account: acc.cosmos,
+      keypair: acc.pqc,
+    });
+    const m = buildRegisterPqcKeyMsg(acc.cosmos, { pqcKeypair: acc.pqc, proofOfPossession });
+    console.log(`agent ML-DSA-87 key registered: ${await broadcast([m], { mnemonic, mode: "classical" })}`);
+  }
+  const id = await identityFromMnemonic(mnemonic);
+  const kem = await new EvmChainReader({ network: qorechainTestnet, publicClient: reader })
+    .kemKey(id.address)
+    .catch(() => undefined);
+  if (kem) {
+    console.log("agent ML-KEM-1024 key already registered");
+  } else {
+    const m = msg.pqc.registerKemKey({ sender: id.qor, algorithmId: 2, publicKey: id.seal.mlkemPublicKey });
+    console.log(`agent ML-KEM-1024 key registered: ${await broadcast([m], { mnemonic })}`);
+  }
+}
+
+async function agentLink(perExecution = "0.004", daily = "0.01", days = "7") {
+  const owner = await identityFromMnemonic(phrase());
+  await guard(owner.qor, 0.1);
+  const { messages, expiryUnix, pubkey } = linkMessages({
+    owner: owner.qor,
+    chainId: net.chainId,
+    agentPrivateKey: allowanceKey(agentPhrase()).privateKey,
+    terms: terms(perExecution, daily),
+    days: Number(days),
+  });
+  console.log(
+    `allowance: fUSD only, ${perExecution} per execution, ${daily} per UTC day, ${ESCROW}.depositFor only, until ${new Date(expiryUnix * 1000).toISOString()}`,
+  );
+  console.log(`linked ed25519 ${toHex(pubkey)} to ${owner.qor}: ${await broadcast(messages)}`);
+}
+
+async function approveEscrow(amount = "0.02") {
+  const { id, w } = await wallet();
+  const value = parseUnits(amount, 6);
+  if (value > 1_000_000n) throw new Error("this script approves at most 1 fUSD");
+  await guard(id.qor, gasCost(80_000));
+  await send(`approve the escrow for ${fusd(value)} from the owner`, w, {
+    address: FUSD,
+    abi: erc20Abi,
+    functionName: "approve",
+    args: [ESCROW, value],
+    gas: 80_000n,
+  } as never);
+}
+
+/** What the chain says about the authenticator execution in a delivered transaction. */
+async function executionOutcome(hash: string): Promise<string> {
+  for (let i = 0; i < 20; i++) {
+    const res = await fetch(`${REST}/cosmos/tx/v1beta1/txs/${hash}`);
+    if (res.ok) {
+      const body = (await res.json()) as {
+        tx_response?: {
+          code: number;
+          events?: { type: string; attributes: { key: string; value: string }[] }[];
+        };
+      };
+      const events = body.tx_response?.events ?? [];
+      const failed = events.find((e) => e.type === "abstractaccount_execution_failed");
+      if (failed) {
+        const reason = failed.attributes.find((a) => a.key === "reason")?.value ?? "";
+        return `refused by the chain (code ${body.tx_response?.code}, execution failed: ${reason})`;
+      }
+      return `executed (code ${body.tx_response?.code})`;
+    }
+    await new Promise((r) => setTimeout(r, 3_000));
+  }
+  return "not found yet";
+}
+
+async function agentTopUp(amount = "0.004", beyond?: string) {
+  const owner = await identityFromMnemonic(phrase());
+  const agent = await identityFromMnemonic(agentPhrase());
+  const key = allowanceKey(agentPhrase());
+  await guard(owner.qor, 0.1);
+  const before = await reader.readContract({
+    address: ESCROW,
+    abi: pq402EscrowAbi,
+    functionName: "balanceOf",
+    args: [agent.address],
+  });
+  const { nonce } = await fetchAuthNonce({ rest: REST, address: owner.qor, pubkey: key.publicKey });
+  const m = await topUpMessage({
+    relayer: owner.qor,
+    chainId: net.chainId,
+    owner: owner.qor,
+    agentPrivateKey: key.privateKey,
+    payer: agent.address,
+    amount: parseUnits(amount, 6),
+    terms: terms(process.env.ALLOWANCE_PER_EXECUTION ?? "0.004", process.env.ALLOWANCE_DAILY ?? "0.01"),
+    nonce,
+    digestVersion: await resolveEvmAuthDigestVersion({ rest: REST }),
+    beyondRule: beyond === "beyond",
+  });
+  const hash = await broadcast([m]);
+  console.log(`top-up of ${amount} fUSD, linked-key nonce ${nonce}, relayed by the owner: ${hash}`);
+  console.log(`  ${await executionOutcome(hash)}`);
+  const after = await reader.readContract({
+    address: ESCROW,
+    abi: pq402EscrowAbi,
+    functionName: "balanceOf",
+    args: [agent.address],
+  });
+  console.log(`  agent's escrow balance ${fusd(before)} -> ${fusd(after)}`);
+}
+
+async function runAgent(callsArg = "2") {
+  const owner = await identityFromMnemonic(phrase());
+  const agent = await identityFromMnemonic(agentPhrase());
+  await guard(owner.qor, gasCost(Number(callsArg) * 350_000));
+  const backend = await testnetBackend({
+    mnemonic: phrase(),
+    escrow: ESCROW,
+    maxFeePerGas: MAX_FEE,
+    maxPriorityFeePerGas: PRIORITY_FEE,
+  });
+  const service = createService({
+    network: qorechainTestnet,
+    chain: backend.chain,
+    settler: backend.settler,
+    gateway: backend.gateway,
+    escrow: ESCROW,
+    prices: DEFAULT_PRICES,
+    providers: [new LocalModel()],
+    logger: jsonLogger(),
+  });
+  const server = createServer(service.listener);
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  try {
+    const paying = createAgent({
+      serviceUrl: url,
+      identity: agent,
+      keys: new EvmChainReader({ network: qorechainTestnet, publicClient: reader }),
+      maxPrice: 5_000n,
+    });
+    console.log(`agent ${agent.address} pays service ${owner.address}`);
+    for (let n = 1; n <= Number(callsArg); n++) {
+      const a = await paying.ask(`Call ${n} from the agent's own account: what did this cost?`);
+      const tx = a.payment.settlement.transaction as Hex;
+      console.log(`call ${n}: ${a.text}`);
+      console.log(
+        `  agent: paid ${fusd(BigInt(a.payment.requirements.amount))} (${a.payment.requirements.scheme}) in ${tx}; prompt sealed ${a.payment.requestSealed}; receipt verified ${a.payment.receipt ? "yes" : "no"}`,
+      );
+      await operatorView(tx);
+    }
+  } finally {
+    server.close();
+  }
+}
+
 const [step, ...args] = process.argv.slice(2);
 const steps: Record<string, (...a: string[]) => Promise<void>> = {
   status,
@@ -420,6 +659,13 @@ const steps: Record<string, (...a: string[]) => Promise<void>> = {
   deposit,
   run,
   close,
+  "agent-keys": agentKeys,
+  "agent-fund": agentFund,
+  "agent-register": agentRegister,
+  "agent-link": agentLink,
+  "approve-escrow": approveEscrow,
+  "agent-topup": agentTopUp,
+  "run-agent": runAgent,
 };
 const fn = step ? steps[step] : undefined;
 if (!fn) {
