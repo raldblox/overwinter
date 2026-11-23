@@ -53,10 +53,32 @@ function retrying(base: typeof fetch, retries: number): typeof fetch {
   };
 }
 
-export function createAgent(o: AgentOptions) {
+export type PayingFetchOptions = Omit<AgentOptions, "serviceUrl" | "model">;
+
+export interface PayingFetch {
+  /** A `fetch` for the OpenAI SDK (or any client): pays each 402, opens each sealed answer. */
+  fetch: (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
+  /** The payment of the most recent paid call: what was paid, the transaction, the verified receipt. */
+  lastPayment(): PaymentOutcome | undefined;
+  /**
+   * Why the most recent payment was refused, as PQ-402 reports it. The OpenAI SDK turns any
+   * error thrown by its fetch into a bare connection error; this keeps the reason.
+   */
+  lastRefusal(): Error | undefined;
+}
+
+/**
+ * The paying `fetch` on its own, for the OpenAI SDK or any other client:
+ *
+ *   const paying = createPayingFetch({ identity, keys, maxPrice });
+ *   new OpenAI({ apiKey: "none", baseURL, fetch: paying.fetch, maxRetries: 0 });
+ *
+ * Set `maxRetries: 0` on the client: an SDK retry would be a new payment. A
+ * paid request that fails on the network is resent unchanged here instead.
+ */
+export function createPayingFetch(o: PayingFetchOptions): PayingFetch {
   let last: PaymentOutcome | undefined;
-  // Why a payment was not made; the OpenAI SDK reports any fetch failure only as a connection error.
-  let refused: unknown;
+  let refused: Error | undefined;
   const pay = createPq402Fetch({
     payer: o.identity.address,
     mldsaSecretKey: o.identity.mldsa.secretKey,
@@ -75,6 +97,8 @@ export function createAgent(o: AgentOptions) {
     new Headers(init?.headers).forEach((v, k) => (headers[k] = v));
     const request: Init = { headers, ...(init?.method ? { method: init.method } : {}) };
     if (typeof init?.body === "string" || init?.body instanceof Uint8Array) request.body = init.body;
+    last = undefined;
+    refused = undefined;
     let res;
     try {
       res = await pay(url, request);
@@ -85,20 +109,22 @@ export function createAgent(o: AgentOptions) {
     last = res.payment;
     return res;
   };
+  return { fetch: paying, lastPayment: () => last, lastRefusal: () => refused };
+}
 
+export function createAgent(o: AgentOptions) {
+  const paying = createPayingFetch(o);
   const base = o.serviceUrl.replace(/\/+$/, "");
   const model = o.model ?? "overwinter-local";
   const client = new OpenAI({
     apiKey: "none", // no account: every call is paid for instead
     baseURL: `${base}/m/${model}/v1`,
-    fetch: paying,
+    fetch: paying.fetch,
     maxRetries: 0, // an SDK retry would be a new payment; network retries happen below, unpaid
   });
 
   return {
     async ask(question: string, system?: string): Promise<Answer> {
-      last = undefined;
-      refused = undefined;
       const completion = await client.chat.completions
         .create({
           model,
@@ -108,8 +134,9 @@ export function createAgent(o: AgentOptions) {
           ],
         })
         .catch((err: unknown) => {
-          throw refused ?? err;
+          throw paying.lastRefusal() ?? err;
         });
+      const last = paying.lastPayment();
       if (!last) throw new Error("the service answered without a payment");
       return {
         text: completion.choices[0]?.message.content ?? "",

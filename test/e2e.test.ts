@@ -11,7 +11,8 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { qorechainTestnet } from "@pq402/scheme-qorechain";
 import { createService, DEFAULT_PRICES, LocalModel, localBackend } from "../service/src/index.js";
-import { createAgent } from "../agent/src/agent.js";
+import { createAgent, createPayingFetch } from "../agent/src/agent.js";
+import OpenAI from "openai";
 import { freshIdentity } from "../agent/src/identity.js";
 import { localKeys } from "../agent/src/keys.js";
 
@@ -109,6 +110,39 @@ describe("the agent pays the service end to end", () => {
     expect(a.text).toContain("Did this survive?");
     expect(backend.memory.paidTo(backend.gateway.address)).toBe(2_000n);
     expect(service.metrics.get("overwinter_idempotent_replays_total")).toBe(1);
+  });
+});
+
+describe("the paying fetch with the OpenAI SDK", () => {
+  it("pays a chat completion made with a plain OpenAI client, and reports a refusal's reason", async () => {
+    const { backend, url } = await startService();
+    const identity = await freshIdentity();
+    const keys = localKeys(url);
+    await keys.register(identity);
+    await keys.depositEscrow(identity.address, 2_000n);
+    const paying = createPayingFetch({ identity, keys, maxPrice: 5_000n });
+    const client = new OpenAI({
+      apiKey: "none",
+      baseURL: `${url}/m/overwinter-local/v1`,
+      fetch: paying.fetch,
+      maxRetries: 0,
+    });
+    const completion = await client.chat.completions.create({
+      model: "overwinter-local",
+      messages: [{ role: "user", content: "plain client" }],
+    });
+    expect(completion.choices[0]?.message.content).toContain("plain client");
+    expect(paying.lastPayment()?.requirements.scheme).toBe("pq-erc20");
+    expect(backend.memory.paidTo(backend.gateway.address)).toBe(2_000n);
+
+    // The deposit is spent: the SDK reports a connection error, the paying fetch keeps the reason.
+    await expect(
+      client.chat.completions.create({
+        model: "overwinter-local",
+        messages: [{ role: "user", content: "again" }],
+      }),
+    ).rejects.toThrow();
+    expect(paying.lastRefusal()?.message).toMatch(/insufficient_funds/);
   });
 });
 

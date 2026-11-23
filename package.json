@@ -27,6 +27,7 @@
     "@types/node": "^24.19.2",
     "@x402/core": "2.31.0",
     "eslint": "^9.39.5",
+    "openai": "7.62.0",
     "playwright-core": "1.56.1",
     "prettier": "^3.10.1",
     "tsx": "^4.23.15",

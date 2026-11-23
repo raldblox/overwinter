@@ -8,6 +8,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [0.1.1] - 2026-11-23
 
+### Added
+
+- `createPayingFetch` in `@pq-apps/overwinter-agent`: the paying `fetch` on
+  its own, for the plain OpenAI SDK or any other client, with the last
+  payment and the reason of the last refusal.
+
 ### Changed
 
 - PQ-402 packages (`@pq402/core`, `@pq402/scheme-qorechain`, `@pq402/server`,
