@@ -12,8 +12,8 @@ importers:
         specifier: ^9.39.5
         version: 9.39.5
       '@pq402/scheme-qorechain':
-        specifier: 0.2.0
-        version: 0.2.0(typescript@5.9.3)(zod@4.6.7)
+        specifier: 0.2.1
+        version: 0.2.1(typescript@5.9.3)(zod@4.6.7)
       '@types/node':
         specifier: ^24.19.2
         version: 24.19.2
@@ -51,14 +51,14 @@ importers:
         specifier: ^1.8.0
         version: 1.8.0
       '@pq402/client':
-        specifier: 0.2.0
-        version: 0.2.0(typescript@5.9.3)(zod@4.6.7)
+        specifier: 0.2.1
+        version: 0.2.1(typescript@5.9.3)(zod@4.6.7)
       '@pq402/core':
-        specifier: 0.2.0
-        version: 0.2.0(typescript@5.9.3)(zod@4.6.7)
+        specifier: 0.2.1
+        version: 0.2.1(typescript@5.9.3)(zod@4.6.7)
       '@pq402/scheme-qorechain':
-        specifier: 0.2.0
-        version: 0.2.0(typescript@5.9.3)(zod@4.6.7)
+        specifier: 0.2.1
+        version: 0.2.1(typescript@5.9.3)(zod@4.6.7)
       '@qorechain/qoreseal':
         specifier: 0.1.0
         version: 0.1.0
@@ -75,14 +75,14 @@ importers:
   service:
     dependencies:
       '@pq402/core':
-        specifier: 0.2.0
-        version: 0.2.0(typescript@5.9.3)(zod@4.6.7)
+        specifier: 0.2.1
+        version: 0.2.1(typescript@5.9.3)(zod@4.6.7)
       '@pq402/scheme-qorechain':
-        specifier: 0.2.0
-        version: 0.2.0(typescript@5.9.3)(zod@4.6.7)
+        specifier: 0.2.1
+        version: 0.2.1(typescript@5.9.3)(zod@4.6.7)
       '@pq402/server':
-        specifier: 0.2.0
-        version: 0.2.0(typescript@5.9.3)(zod@4.6.7)
+        specifier: 0.2.1
+        version: 0.2.1(typescript@5.9.3)(zod@4.6.7)
       '@qorechain/qoreseal':
         specifier: 0.1.0
         version: 0.1.0
@@ -100,8 +100,8 @@ importers:
         specifier: ^0.39.0
         version: 0.39.0
       '@pq402/client':
-        specifier: 0.2.0
-        version: 0.2.0(typescript@5.9.3)(zod@4.6.7)
+        specifier: 0.2.1
+        version: 0.2.1(typescript@5.9.3)(zod@4.6.7)
       '@qorechain/evm':
         specifier: 0.14.0
         version: 0.14.0(viem@2.58.4(typescript@5.9.3)(zod@4.6.7))
@@ -438,17 +438,17 @@ packages:
     resolution: {integrity: sha512-+P9981IiAnVh+rmcubozzVwrEy3XsN/tMhTnvsjV9VDaYpOnNCqWqKo2FLWxbu92YHfjGIlE5XnW175UK+ln+Q==}
     engines: {node: '>= 20.19.0'}
 
-  '@pq402/client@0.2.0':
-    resolution: {integrity: sha512-eeVLzftjroKE2ufzC6PBy63spTPBmm2R3AFRjtjppthHm2C1MYnPHMudJDsE1ukS8Y3P5o5YmIrkLR8SsRgxjQ==}
+  '@pq402/client@0.2.1':
+    resolution: {integrity: sha512-clTNVkGmS7jlMq34dUEHtt1aBhnZQX7WbP15JVkzaZg9Us2FYHsQ/VyVVv4dL0FzB25VoFIMlb++SDg1Pqs8hA==}
 
-  '@pq402/core@0.2.0':
-    resolution: {integrity: sha512-akHcsuuDdz4pDXJnN3+Dfz+81qdvVbtMnzhEkGdjg855snhXbPFwrkP7knBwwSCp3P6luS52DO/u4HiOO/rf1Q==}
+  '@pq402/core@0.2.1':
+    resolution: {integrity: sha512-g/aERhtW4ydTqiYWPdQNZlsNnaMwJWIcSXcip1dtLVHF4TAzCLnf3kAgk8cWg29sijvTAtq2DCxOndCkRjxzTA==}
 
-  '@pq402/scheme-qorechain@0.2.0':
-    resolution: {integrity: sha512-BycWgMoHhGhAd5coKzr+2UIy7FtAGQGdeXXhELgUgEJDb6rk5ra4BGTP2cbRn8DScmCDnLEv+qAI3SBLkWhyfA==}
+  '@pq402/scheme-qorechain@0.2.1':
+    resolution: {integrity: sha512-Ou44ysSNrAW5EdD/GWhTY99x1wbIg4DQsOrJSymSKkYWeipasZsk8otOSGFHURexuN0VsiaMPd601o1eeQ1GeQ==}
 
-  '@pq402/server@0.2.0':
-    resolution: {integrity: sha512-QJlBCa8AbBYeGDu9frHo9K2g6JFl2QbRsIa/ivRoo98zgjvut7ooGWl1TsICqal/sCl6TS/+l5AkwurCPvds/w==}
+  '@pq402/server@0.2.1':
+    resolution: {integrity: sha512-wc5MPoFzAhGBjoQF0xMg1Z7MCP82p9goPTelb3am4k1hmkf8+z+N+f8Gm0QF0ixLKbx3YYbWSGI4ldmGmBXyew==}
 
   '@qorechain/evm@0.14.0':
     resolution: {integrity: sha512-IdIJpbmJX8T+ctDnGPv50UGUM2o80TfrWAjU41UjUfIEaWTcTVt64fXQR8V86BDuXRlOuFAa9UiM4RtnyKD5Tg==}
@@ -1812,10 +1812,10 @@ snapshots:
       '@noble/curves': 2.4.0
       '@noble/hashes': 2.4.0
 
-  '@pq402/client@0.2.0(typescript@5.9.3)(zod@4.6.7)':
+  '@pq402/client@0.2.1(typescript@5.9.3)(zod@4.6.7)':
     dependencies:
-      '@pq402/core': 0.2.0(typescript@5.9.3)(zod@4.6.7)
-      '@pq402/scheme-qorechain': 0.2.0(typescript@5.9.3)(zod@4.6.7)
+      '@pq402/core': 0.2.1(typescript@5.9.3)(zod@4.6.7)
+      '@pq402/scheme-qorechain': 0.2.1(typescript@5.9.3)(zod@4.6.7)
       '@x402/core': 2.31.0
     transitivePeerDependencies:
       - bufferutil
@@ -1824,7 +1824,7 @@ snapshots:
       - utf-8-validate
       - zod
 
-  '@pq402/core@0.2.0(typescript@5.9.3)(zod@4.6.7)':
+  '@pq402/core@0.2.1(typescript@5.9.3)(zod@4.6.7)':
     dependencies:
       '@qorechain/pqc': 0.2.3
       '@qorechain/qoreseal': 0.1.0
@@ -1837,9 +1837,9 @@ snapshots:
       - utf-8-validate
       - zod
 
-  '@pq402/scheme-qorechain@0.2.0(typescript@5.9.3)(zod@4.6.7)':
+  '@pq402/scheme-qorechain@0.2.1(typescript@5.9.3)(zod@4.6.7)':
     dependencies:
-      '@pq402/core': 0.2.0(typescript@5.9.3)(zod@4.6.7)
+      '@pq402/core': 0.2.1(typescript@5.9.3)(zod@4.6.7)
       '@qorechain/qoreseal': 0.1.0
       '@x402/core': 2.31.0
       viem: 2.58.4(typescript@5.9.3)(zod@4.6.7)
@@ -1850,10 +1850,10 @@ snapshots:
       - utf-8-validate
       - zod
 
-  '@pq402/server@0.2.0(typescript@5.9.3)(zod@4.6.7)':
+  '@pq402/server@0.2.1(typescript@5.9.3)(zod@4.6.7)':
     dependencies:
-      '@pq402/core': 0.2.0(typescript@5.9.3)(zod@4.6.7)
-      '@pq402/scheme-qorechain': 0.2.0(typescript@5.9.3)(zod@4.6.7)
+      '@pq402/core': 0.2.1(typescript@5.9.3)(zod@4.6.7)
+      '@pq402/scheme-qorechain': 0.2.1(typescript@5.9.3)(zod@4.6.7)
       '@x402/core': 2.31.0
       viem: 2.58.4(typescript@5.9.3)(zod@4.6.7)
     transitivePeerDependencies:

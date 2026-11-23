@@ -51,9 +51,9 @@
     "dev": "tsx --env-file-if-exists=../.env src/main.ts"
   },
   "dependencies": {
-    "@pq402/core": "0.2.0",
-    "@pq402/scheme-qorechain": "0.2.0",
-    "@pq402/server": "0.2.0",
+    "@pq402/core": "0.2.1",
+    "@pq402/scheme-qorechain": "0.2.1",
+    "@pq402/server": "0.2.1",
     "@qorechain/qoreseal": "0.1.0",
     "@qorechain/sdk": "0.14.0",
     "@x402/core": "2.31.0",
@@ -61,7 +61,7 @@
   },
   "devDependencies": {
     "@cosmjs/stargate": "^0.39.0",
-    "@pq402/client": "0.2.0",
+    "@pq402/client": "0.2.1",
     "@qorechain/evm": "0.14.0"
   }
 }
