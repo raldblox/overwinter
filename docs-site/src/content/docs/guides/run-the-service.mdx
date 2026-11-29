@@ -1,0 +1,99 @@
+---
+title: Run the service
+description: Configure prices and upstream providers, run it with npx, Docker or inside your own process, and run it on the testnet.
+---
+
+import { Code, Aside } from "@astrojs/starlight/components";
+import prices from "../../../../examples/prices.json?raw";
+import checkPrices from "../../../../examples/check-prices.ts?raw";
+import runService from "../../../../examples/run-service.ts?raw";
+
+The service is one Node process configured by environment variables. Every variable is in the
+[configuration reference](/reference/configuration/).
+
+## Run it
+
+```sh
+npx @pq-apps/overwinter
+```
+
+It listens on `127.0.0.1:4020` in local mode. Set `HOST=0.0.0.0` to accept connections from
+other machines, and `PORT` to move it.
+
+## Set your prices
+
+Each model has a fixed price per call, quoted before the model runs: the worst case of the
+largest prompt it accepts and the most output it will produce, at your provider's token rates,
+plus a margin and the gas of one settlement. The service enforces both limits, so a call can
+never cost the agent more than the quote. Why: [Pricing and settlement](/concepts/pricing-and-settlement/).
+
+Write a price list and point `OVERWINTER_PRICES` at it. Amounts are atomic fUSD (6 decimals),
+as strings:
+
+<Code code={prices} lang="json" title="prices.json" />
+
+Check what each entry will charge before you deploy it:
+
+<Code code={checkPrices} lang="ts" title="check-prices.ts" />
+
+```text
+small: 0.002 fUSD a call (worst-case upstream cost 0.000922 fUSD)
+small-long: 0.01 fUSD a call (worst-case upstream cost 0.006029 fUSD)
+```
+
+Each model gets its own base path, `/m/<id>/v1`; agents choose a model by choosing its path,
+because the price must be known before the sealed prompt is read.
+`/v1/chat/completions` serves `defaultModel`.
+
+## Connect an upstream provider
+
+Any server that speaks the OpenAI chat completions API works: OpenAI itself and the many that
+copy it.
+
+```sh
+UPSTREAM_BASE_URL=https://api.openai.com/v1 \
+UPSTREAM_API_KEY=sk-… \
+OVERWINTER_PRICES=./prices.json \
+npx @pq-apps/overwinter
+```
+
+Price-list entries with `"provider": "upstream"` are served by it, with `upstreamModel` as the
+model name sent upstream. Without `UPSTREAM_BASE_URL` they are not offered. The key is read
+from the environment only, sent only to that upstream, and never logged. Some newer OpenAI
+models want `UPSTREAM_MAX_TOKENS_FIELD=max_completion_tokens`.
+
+You pay the provider yourself, in whatever it bills in; agents pay you in fUSD per call.
+
+## Run it in Docker
+
+From a clone of the repository:
+
+```sh
+docker build -t overwinter .
+docker run --rm -p 4020:4020 --env-file .env overwinter
+```
+
+The image runs as a non-root user, listens on `0.0.0.0:4020` and has a health check on
+`/health`.
+
+<Aside type="caution">The Dockerfile is in the repository, but the image is not built in CI yet.</Aside>
+
+## Embed it in your own process
+
+`createService` returns a Node request listener, so you can mount it next to your own routes:
+
+<Code code={runService} lang="ts" title="server.ts" />
+
+## On the testnet
+
+Set `OVERWINTER_MODE=testnet`, the service account's phrase in `GATEWAY_MNEMONIC`, and the
+contract it settles through: `ESCROW_ADDRESS` for fUSD deposits, `PERENNIAL_VAULT` for
+payments from an [on-chain agent budget](/guides/ways-to-pay/), or both.
+
+The service sends one EVM transaction per paid call and pays its gas in QOR, so its account
+needs an open EVM window scoped to those contracts
+([`open-window.ts`](/getting-started/quickstart-testnet/)). Fee caps: `MAX_FEE_GWEI`
+(default 250) and `PRIORITY_FEE_GWEI` (default 1).
+
+Behind a reverse proxy, set `TRUST_PROXY=1` so the per-address rate limit uses
+`X-Forwarded-For`, and allow request headers of at least 16 KB: a payment header is about 9.4 KB.

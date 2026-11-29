@@ -1,0 +1,135 @@
+---
+title: "Quickstart: local, no funds"
+description: Run the service and pay it from an agent with its own keys, on your machine, in under 5 minutes.
+---
+
+import { Code, Steps, Tabs, TabItem, Aside } from "@astrojs/starlight/components";
+import home from "../../../../examples/home.ts?raw";
+import openaiSdk from "../../../../examples/openai-sdk.ts?raw";
+
+You will start the service, let an agent register its own keys, pay for one answer and open
+it. Everything runs on your machine: the service uses an in-memory model of the chain and a
+deterministic local model, so there is nothing to sign up for and nothing to pay. The
+signatures (ML-DSA-87) and the sealing (ML-KEM-1024) are real.
+
+You need [Node.js 22.9 or later](/getting-started/prerequisites/). That is all.
+
+<Steps>
+
+1. **Start the service.** In one terminal:
+
+   ```sh
+   npx @pq-apps/overwinter
+   ```
+
+   It prints one JSON line when it is ready:
+
+   ```json
+   {
+     "level": "info",
+     "msg": "overwinter listening",
+     "url": "http://127.0.0.1:4020",
+     "mode": "local",
+     "network": "eip155:9800",
+     "gateway": "0x261965cfcbc9d5a3e126334f5f16f88209b7f091",
+     "models": "overwinter-local=0.002 fUSD"
+   }
+   ```
+
+   `gateway` is the service's account, new on every start. `overwinter-local=0.002 fUSD` is the
+   one model on sale and its price per call.
+
+2. **Ask without paying.** In a second terminal:
+
+   ```sh
+   curl -i -X POST http://127.0.0.1:4020/v1/chat/completions -H "PQ402-Probe: 1"
+   ```
+
+   ```text
+   HTTP/1.1 402 Payment Required
+   PAYMENT-REQUIRED: eyJ4NDAyVmVyc2lvbiI6Mi…
+   ```
+
+   The `PAYMENT-REQUIRED` header holds the price (2000 atomic fUSD, that is 0.002 fUSD), the
+   two ways the service accepts payment, and the service's account for sealing.
+
+3. **Pay as an agent.** Still in the second terminal:
+
+   ```sh
+   npx @pq-apps/overwinter-agent "What does one call cost?"
+   ```
+
+   ```text
+   agent 0xD0f30Dd8fa3175Cc0E19EB883E57a9b5180C4BB1 (qor16resmk86x96ucrseawyru4afk5vqcja3m3lp4n)
+   local chain: keys registered, position 1 opened with 0.01 fUSD for this agent
+
+   > What does one call cost?
+   Local model answer. Received 1 message(s), 30 bytes, conversation digest a0c017ac41485c31. Your last message had 5 word(s): What does one call cost?
+   paid 0.002 fUSD to 0x261965cfcbc9d5a3e126334f5f16f88209b7f091 from position 1 (pq-perennial)
+     transaction 0xb15067580d41d82973c66d1ed3e23457fabf39118603ed94c511bdde8f5c15a0 (in-memory chain, not on QoreChain)
+     prompt sealed: true; receipt signed by 0x261965cfcbc9d5a3e126334f5f16f88209b7f091, verified against its registered key
+     tokens: 5 in, 22 out
+     position 1 can still spend 0.008 fUSD (next action nonce 1)
+   ```
+
+   The agent made a fresh key pair, registered it on the service's in-memory chain with a
+   proof of possession, received a small budget, then paid 0.002 fUSD for one answer. The
+   prompt travelled sealed, the answer came back sealed to the agent's key, and the agent
+   checked the service's signed receipt before opening it. The local model is not a language
+   model: it reports what it received.
+
+</Steps>
+
+That is the whole flow. `npx` downloads both packages the first time; on a slow connection
+that is most of the five minutes.
+
+<Aside type="tip" title="With Docker instead of npx">
+  From a clone of the repository: `docker build -t overwinter .` then `docker run --rm -p 4020:4020
+  overwinter`. It runs the same local mode.
+</Aside>
+
+## The same thing in your own code
+
+Install the agent package in your project:
+
+<Tabs syncKey="pkg">
+  <TabItem label="pnpm">
+
+```sh
+pnpm add @pq-apps/overwinter-agent
+```
+
+  </TabItem>
+  <TabItem label="npm">
+
+```sh
+npm install @pq-apps/overwinter-agent
+```
+
+  </TabItem>
+  <TabItem label="yarn">
+
+```sh
+yarn add @pq-apps/overwinter-agent
+```
+
+  </TabItem>
+</Tabs>
+
+This agent pays from an fUSD deposit instead of a budget:
+
+<Code code={home} lang="ts" title="agent.ts" />
+
+Run it with `npx tsx agent.ts` while the service is running. It prints the answer and
+`paid 2000 (atomic fUSD) in 0x…`.
+
+If your agent already uses the OpenAI SDK, keep it and change only its `fetch`
+(`createPayingFetch` needs `@pq-apps/overwinter-agent` 0.1.1 or later):
+
+<Code code={openaiSdk} lang="ts" title="openai-agent.ts" />
+
+## Next
+
+- [Quickstart on the QoreChain testnet](/getting-started/quickstart-testnet/): the same flow
+  with real keys on chain and real settlements.
+- [How a paid call works](/concepts/how-it-works/).

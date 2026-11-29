@@ -1,0 +1,59 @@
+---
+title: Prerequisites
+description: What you need for the local quickstart, and what you need on the QoreChain testnet.
+---
+
+## For the local quickstart
+
+Only Node.js. The local mode runs an in-memory model of the chain, so you need no account,
+no keys on chain and no funds.
+
+- **Node.js 22.9 or later.** Check with `node --version`. Install from
+  [nodejs.org](https://nodejs.org/) or with your version manager, for example `nvm install 22`.
+- **A package manager.** npm ships with Node. The samples also work with pnpm 10 or yarn.
+
+## For the QoreChain testnet
+
+Everything above, and the following. Each item is needed once per account.
+
+### An account
+
+A QoreChain account is derived from a BIP-39 phrase. The same phrase gives its native
+address (`qor1…`), its EVM address (`0x…`, the same 20 bytes) and its ML-DSA-87 key. Keep the
+phrase in a git-ignored `.env` file; never commit it.
+
+You need up to three accounts, which can be the same one while you try things out:
+
+| Account                  | Why it needs to be on chain                                                                                                                                |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The **service**          | It is paid, signs receipts with its ML-DSA-87 key, opens prompts with its ML-KEM-1024 key, and sends the settlement transactions, paying their gas in QOR. |
+| The **agent**            | It signs each payment with its ML-DSA-87 key, and answers are sealed to its ML-KEM-1024 key. It needs no QOR to pay: the service relays the payment.       |
+| The **owner** (optional) | It funds the agent and links the agent's [allowance key](/guides/spending-rules/).                                                                         |
+
+### QOR and fUSD from the faucet
+
+The testnet faucet is on the QoreChain dashboard: [https://dashboard.qorechain.io/faucet](https://dashboard.qorechain.io/faucet).
+It pays test QOR (fees) and test fUSD (what calls are paid in) to an address, once per
+24 hours.
+
+The faucet pays fUSD as a native coin (`erc20:0x97143B771D34ddb9130b807b135Ae675A5a963CA`),
+which contracts cannot see. Before an account can deposit fUSD in the escrow it converts the
+coin to an ERC-20 balance with the native message `/cosmos.evm.erc20.v1.MsgConvertCoin`
+(fields `coin`, `receiver` as `0x…`, `sender` as `qor1…`). The QoreChain SDK 0.14.0 has no
+builder for it; register a three-field codec with `qorechainRegistry(extraTypes)`.
+
+### Registered keys
+
+An account's ML-DSA-87 key must be registered on chain with a **proof of possession**: the
+key signs over the chain id and the account, so nobody can register a key they do not hold.
+Payments and receipts are checked against that registered key. Answers and prompts are sealed
+to ML-KEM-1024 keys from the chain's **key registry**. The agent and the service each register
+both keys once; it costs about 0.2 QOR in fees. See
+[Give an agent its own keys](/guides/agent-keys/).
+
+### An EVM window for the service
+
+An account can send EVM transactions only while it has an open **EVM window**, which it opens
+with a native transaction and which is bounded in blocks, transaction count and value, and can
+be scoped to a list of contracts. The service needs one, scoped to the contract it settles
+through. The agent needs none. See [Run the service](/guides/run-the-service/#on-the-testnet).

@@ -1,0 +1,63 @@
+---
+title: Overwinter
+description: Inference an AI agent pays for one call at a time, with no account and no API key; the answer is sealed to the agent.
+---
+
+import { Code, LinkCard, CardGrid, Tabs, TabItem } from "@astrojs/starlight/components";
+import home from "../../../examples/home.ts?raw";
+
+Overwinter is an inference service an AI agent pays for one call at a time, with no account
+and no API key, and whose answers only that agent can read. It is for developers whose agents
+call language models.
+
+A call without payment gets `402 Payment Required` with a fixed price. The agent pays for
+exactly that call with an ML-DSA-87 signature, settled on QoreChain, and gets the answer
+encrypted with ML-KEM-1024 to its own key. Your agent keeps the OpenAI SDK; only its `fetch`
+changes.
+
+<Tabs syncKey="pkg">
+  <TabItem label="pnpm">
+
+```sh
+pnpm add @pq-apps/overwinter-agent
+```
+
+  </TabItem>
+  <TabItem label="npm">
+
+```sh
+npm install @pq-apps/overwinter-agent
+```
+
+  </TabItem>
+  <TabItem label="yarn">
+
+```sh
+yarn add @pq-apps/overwinter-agent
+```
+
+  </TabItem>
+</Tabs>
+
+With a local service running (`npx @pq-apps/overwinter`), this agent registers its own keys,
+pays for one answer and opens it:
+
+<Code code={home} lang="ts" title="agent.ts" />
+
+<CardGrid>
+  <LinkCard
+    title="Quickstart"
+    description="A paid, sealed answer on your machine in under 5 minutes. No chain, no funds."
+    href="/getting-started/quickstart-local/"
+  />
+  <LinkCard
+    title="Concepts"
+    description="What happens in one paid call, and what each key can do."
+    href="/concepts/how-it-works/"
+  />
+  <LinkCard
+    title="API reference"
+    description="Every export of @pq-apps/overwinter and @pq-apps/overwinter-agent."
+    href="/reference/api/overwinter/readme/"
+  />
+</CardGrid>

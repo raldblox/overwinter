@@ -1,0 +1,46 @@
+---
+title: Choose how the agent pays
+description: From an fUSD deposit (the default), or as a spend from an on-chain agent budget.
+---
+
+The service can accept two kinds of payment for the same call, at the same price. It lists
+the ones it accepts in each `402`; the agent picks one.
+
+|                          | From a deposit                                                                              | From an on-chain budget                                                      |
+| ------------------------ | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Where the money is       | the agent's fUSD balance in an escrow contract                                              | a position in a budget vault, with the agent as its beneficiary              |
+| What the agent signs     | an ML-DSA-87 payment for this call                                                          | an ML-DSA-87 `spend` of this amount from the position                        |
+| What limits it           | the deposit's balance; refill it by hand or through an [allowance](/guides/spending-rules/) | the vault: what the position may release, per period if it is in budget mode |
+| Settled by               | the escrow's `settle`, which checks the signature on chain                                  | the vault's `spend`, which checks the signature on chain                     |
+| Scheme name in the `402` | `pq-erc20`                                                                                  | `pq-perennial`                                                               |
+| Service setting          | `ESCROW_ADDRESS`                                                                            | `PERENNIAL_VAULT`                                                            |
+
+## Pay from a deposit
+
+The default: give the agent no `positionId`.
+
+```ts
+import { createAgent } from "@pq-apps/overwinter-agent";
+
+const agent = createAgent({ serviceUrl, identity, keys, maxPrice: 5_000n });
+```
+
+## Pay from an on-chain budget
+
+Give the agent the id of a position it is the beneficiary of. When the service offers it, the
+agent pays from the position; otherwise it falls back to its deposit.
+
+```ts
+const agent = createAgent({ serviceUrl, identity, keys, positionId: 2n, maxPrice: 5_000n });
+```
+
+A budget vault suits an agent that should keep running on a fixed allowance per period: its
+owner deposits once, and the vault releases at most a set amount per period, which the agent
+spends call by call. The vault used on the testnet is a separate project,
+[Perennial](https://github.com/raldblox/perennial); see [Works with](/project/works-with/).
+
+Before the agent signs, it reads the position and refuses to sign a spend the vault would
+refuse (`insufficient_funds`, or `invalid_pq402_budget_exceeded` in budget mode). In budget
+mode a spend can draw on principal once the buffer is empty; on the testnet, fund the buffer
+first, or use `@pq402/scheme-qorechain` 0.2.1 or later on the service, which sizes such a
+spend's gas from an estimate.

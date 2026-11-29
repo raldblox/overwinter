@@ -1,0 +1,33 @@
+/* Overwinter: a cold, quiet blue on near-black, mint for confirmations. */
+:root {
+  --sl-color-accent-low: #0f2a3a;
+  --sl-color-accent: #3aa7e0;
+  --sl-color-accent-high: #c8ecff;
+  --sl-color-white: #f2f6fa;
+  --sl-color-gray-1: #e2e8ef;
+  --sl-color-gray-2: #b8c2ce;
+  --sl-color-gray-3: #8a95a3;
+  --sl-color-gray-4: #5a6472;
+  --sl-color-gray-5: #333b46;
+  --sl-color-gray-6: #1b2129;
+  --sl-color-black: #0e1116;
+}
+:root[data-theme="light"] {
+  --sl-color-accent-low: #d9effb;
+  --sl-color-accent: #0b6fa8;
+  --sl-color-accent-high: #0a3550;
+  --sl-color-white: #10151b;
+  --sl-color-gray-1: #1d252e;
+  --sl-color-gray-2: #343e4a;
+  --sl-color-gray-3: #556170;
+  --sl-color-gray-4: #8a95a3;
+  --sl-color-gray-5: #c5ccd5;
+  --sl-color-gray-6: #eef2f6;
+  --sl-color-gray-7: #f7f9fb;
+  --sl-color-black: #ffffff;
+}
+.hash {
+  font-family: var(--sl-font-mono);
+  font-size: 0.85em;
+  overflow-wrap: anywhere;
+}

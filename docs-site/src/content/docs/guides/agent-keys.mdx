@@ -1,0 +1,51 @@
+---
+title: Give an agent its own keys
+description: One phrase gives the agent its account, its ML-DSA-87 signing key and its ML-KEM-1024 sealing key. Register both on the testnet.
+---
+
+import { Code } from "@astrojs/starlight/components";
+import register from "../../../../examples/register-agent-keys.ts?raw";
+
+An agent never holds its owner's key. It has its own account, derived from its own BIP-39
+phrase:
+
+| From the phrase                                   | Used for                                                                                          |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| An address (`qor1…` and `0x…`, the same 20 bytes) | who pays; whose deposit or budget is spent                                                        |
+| An **ML-DSA-87** key                              | signing each payment; the chain checks it against the registered key                              |
+| An **ML-KEM-1024** key                            | answers are sealed to it, and only it opens them                                                  |
+| An **ed25519** allowance key (optional)           | topping up its deposit from the owner's account, within [spending rules](/guides/spending-rules/) |
+
+```ts
+import { agentIdentity, allowanceKey, freshIdentity } from "@pq-apps/overwinter-agent";
+
+const agent = await agentIdentity(process.env.AGENT_MNEMONIC!); // same keys as the QoreChain SDK derives
+const throwaway = await freshIdentity(); // a random phrase, in memory only: local mode and tests
+const allowance = allowanceKey(process.env.AGENT_MNEMONIC!); // its ed25519 allowance key
+```
+
+## Register the keys on the testnet
+
+The service checks every payment against the agent's **registered** ML-DSA-87 key, and seals
+answers to its **registered** ML-KEM-1024 key, so both must be on chain. Registration is two
+native transactions from the agent's account, about 0.2 QOR in fees. The ML-DSA-87 key is
+registered with a proof of possession (the key signs over the chain id and the account), so
+nobody can register a key they do not hold.
+
+<Code code={register} lang="ts" title="register-agent-keys.ts" />
+
+Run it with the phrase in a git-ignored env file:
+
+```sh
+node --env-file=.env --import tsx register-agent-keys.ts
+```
+
+Registered on the testnet this way, the reference agent's account
+`qor1mru8pt69vrsenpad4rhe4gkldnpsel6sqvqhlg`: ML-DSA-87 key
+`693F0844F07235925996E95BBCA162FD6B30F2C053604F4E499F73A6251E6A14`, ML-KEM-1024 key
+`E0C8C12D80A5CC6D2EEB111F4DAEBDD9C7470ED59943219D747AA23DD64127DC`.
+
+## In local mode
+
+The local service has its own in-memory registry. `localKeys(serviceUrl).register(identity)`
+registers both keys there with a proof of possession; the agent CLI does it for you.

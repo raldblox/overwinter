@@ -1,0 +1,97 @@
+---
+title: Limit an agent with spending rules
+description: Link the agent's key to the owner's account under rules the chain enforces, and see the chain refuse a top-up above them.
+---
+
+import { Code, Steps, Aside } from "@astrojs/starlight/components";
+import link from "../../../../examples/link-allowance.ts?raw";
+import topUp from "../../../../examples/top-up.ts?raw";
+
+An agent needs money it can reach without a person in the loop, and its owner needs a limit
+the agent cannot exceed even if its key is stolen. On QoreChain the owner can link a key of the
+agent to the owner's account with a **spending rule the chain enforces** on every use of that
+key. Overwinter uses it for one thing: the agent tops up its own fUSD deposit from the owner's
+account, within the rule.
+
+The rule in these samples:
+
+| Limit         | Value                                                                               |
+| ------------- | ----------------------------------------------------------------------------------- |
+| Asset         | fUSD only (`erc20/0x97143B771D34ddb9130b807b135Ae675A5a963CA`)                      |
+| Per execution | 0.004 fUSD                                                                          |
+| Per UTC day   | 0.01 fUSD                                                                           |
+| Calls         | `depositFor(address,uint256)` on the escrow only: the key can only credit a deposit |
+| Expiry        | 7 days (30 at most); the owner can revoke the key at once                           |
+
+The chain measures what each call actually moves (the balance or allowance change of fUSD),
+not what the call claims.
+
+<Steps>
+
+1. **The owner links the key.** One native transaction from the owner's account with two
+   messages, `MsgUpdateSpendingRules` and `MsgRegisterAuthenticator`, and a proof of
+   possession made with the agent's key:
+
+   <Code code={link} lang="ts" title="link-allowance.ts" />
+
+   `MsgUpdateSpendingRules` replaces the account's rules. If the owner's account already has
+   rules, merge them first.
+
+2. **The owner approves the escrow** for at most what the agent may ever pull: one ERC-20
+   `approve(escrow, amount)` from the owner's EVM account. It is a third ceiling, set with
+   the owner's own key.
+
+3. **The agent tops up its deposit.** It signs a `MsgExecuteEVM` that calls
+   `depositFor(agent, amount)` from the owner's account; any account relays it and pays the fee,
+   so the agent needs no QOR and no EVM window:
+
+   <Code code={topUp} lang="ts" title="top-up.ts" />
+
+</Steps>
+
+## What the chain did on the testnet
+
+The same steps, run on 23 November 2026 (owner `qor1sfwzuq5zc35pltf0n863f57nqq7dyapj6gqlyg`,
+agent `qor1mru8pt69vrsenpad4rhe4gkldnpsel6sqvqhlg`):
+
+| Step                                 | Native transaction                                                 | Result                                       |
+| ------------------------------------ | ------------------------------------------------------------------ | -------------------------------------------- |
+| Link the allowance key with the rule | `7789DC8E32340D4A4271F178F720E9CA542570CEA6C9677A9638601BBCB0DE99` | linked                                       |
+| Top up 0.004 fUSD                    | `3E4C128E7D45DD54CD103D82AFB9FDE14EDA8F0E8DE745EF99D1B12985AD9D89` | executed; the agent's deposit 0 → 0.004 fUSD |
+| Top up 0.006 fUSD                    | `A3F268B27F383616A8ADC4A28710E97731D6DDA3D100DFEADA26ADBD811857B4` | **refused by the chain**                     |
+
+The refusal, as the chain reported it:
+
+```text
+per-tx limit 4000erc20/0x97143B771D34ddb9130b807b135Ae675A5a963CA exceeded (attempted 6000): spending limit exceeded
+```
+
+<Aside>
+  A refused execution is still included in a block, with code 0. The chain marks it as failed with the event
+  `abstractaccount_execution_failed` and consumes the key's nonce; nothing moves. Check for that event, not
+  only the code, as `top-up.ts` does.
+</Aside>
+
+The chain's own record of the rule, read back from
+`/qorechain/abstractaccount/v1/accounts/<owner>/spending_rules`:
+
+```json
+{
+  "id": "overwinter-agent",
+  "allowed_denoms": ["erc20/0x97143B771D34ddb9130b807b135Ae675A5a963CA"],
+  "enabled": true,
+  "allowed_evm_calls": ["0xB7384Fe171670fbA5aF74fc8f5aa99EF084025cd/0x2f4f21e2"],
+  "denom_limits": [
+    {
+      "denom": "erc20/0x97143B771D34ddb9130b807b135Ae675A5a963CA",
+      "per_tx_limit": "4000",
+      "daily_limit": "10000"
+    }
+  ]
+}
+```
+
+## Revoke
+
+The owner sends `MsgRevokeAuthenticator` (`revokeAuthenticatorMsg` in `@qorechain/sdk`) from
+its own account. Revocation takes effect at once.

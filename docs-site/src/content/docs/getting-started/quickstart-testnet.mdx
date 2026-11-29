@@ -1,0 +1,76 @@
+---
+title: "Quickstart: QoreChain testnet"
+description: The same flow with keys registered on QoreChain and every payment settled on chain.
+---
+
+import { Code, Steps, Aside } from "@astrojs/starlight/components";
+import register from "../../../../examples/register-agent-keys.ts?raw";
+import window from "../../../../examples/open-window.ts?raw";
+import payTestnet from "../../../../examples/pay-testnet.ts?raw";
+import observe from "../../../../examples/observe-settlement.ts?raw";
+
+This is the local quickstart with the in-memory chain replaced by the QoreChain testnet: the
+service reads every key and balance from the chain, and each paid call is a settlement
+transaction you can look up.
+
+Before you start, have the [prerequisites](/getting-started/prerequisites/#for-the-qorechain-testnet):
+a service account with QOR, an agent account, and fUSD to fund the agent's deposit. Put the
+phrases in a git-ignored `.env` file:
+
+```sh title=".env"
+GATEWAY_MNEMONIC="… the service account's phrase …"
+AGENT_MNEMONIC="… the agent account's phrase …"
+```
+
+The samples below live in the repository's `docs-site/examples/` folder; run them from there
+with `node --env-file=.env --import tsx <file>`.
+
+<Steps>
+
+1. **Register both accounts' keys.** Once per account: an ML-DSA-87 key with a proof of
+   possession, and an ML-KEM-1024 key in the key registry. Run it with the agent's phrase as
+   `AGENT_MNEMONIC`, then again with the service's phrase in its place.
+
+   <Code code={register} lang="ts" title="register-agent-keys.ts" />
+
+2. **Open the service's EVM window**, scoped to the escrow it settles through:
+
+   <Code code={window} lang="ts" title="open-window.ts" />
+
+3. **Fund the agent's deposit.** Either the owner deposits fUSD for the agent
+   ([`deposit-for.ts`](https://github.com/raldblox/overwinter/blob/main/docs-site/examples/deposit-for.ts)),
+   or the agent tops up its own deposit through an allowance the chain limits
+   ([Limit an agent with spending rules](/guides/spending-rules/)). A few calls need 0.006 fUSD.
+
+4. **Start the service in testnet mode:**
+
+   ```sh
+   OVERWINTER_MODE=testnet \
+   GATEWAY_MNEMONIC="…" \
+   ESCROW_ADDRESS=0xb7384fe171670fba5af74fc8f5aa99ef084025cd \
+   npx @pq-apps/overwinter
+   ```
+
+   It refuses to start unless the service account's ML-DSA-87 key (with proven possession)
+   and ML-KEM-1024 key are on chain.
+
+5. **Pay as the agent.** In a second terminal:
+
+   <Code code={payTestnet} lang="ts" title="pay-testnet.ts" />
+
+   {/* TESTNET-OUTPUT */}
+
+6. **Check the settlement.** Read the escrow's `Settled` event back from the transaction:
+
+   <Code code={observe} lang="ts" title="observe-settlement.ts" />
+
+   EVM transaction hashes have no page on the QoreChain explorer today; native transaction
+   hashes do ([https://explore.qore.network](https://explore.qore.network), switched to the testnet).
+
+7. **Close the window** when you are done: `node --env-file=.env --import tsx open-window.ts close`.
+
+</Steps>
+
+<Aside>
+  Recorded runs on the testnet, with every transaction hash, are on the [proof page](/proof/testnet-runs/).
+</Aside>

@@ -111,6 +111,9 @@ importers:
       '@pq402/scheme-qorechain':
         specifier: 0.2.1
         version: 0.2.1(typescript@5.9.3)(zod@4.6.7)
+      '@qorechain/evm':
+        specifier: 0.14.0
+        version: 0.14.0(viem@2.58.4(typescript@5.9.3)(zod@4.6.7))
       '@qorechain/sdk':
         specifier: 0.14.0
         version: 0.14.0(viem@2.58.4(typescript@5.9.3)(zod@4.6.7))
@@ -119,7 +122,7 @@ importers:
         version: 24.19.2
       openai:
         specifier: 7.62.0
-        version: 7.62.0(undici@8.13.1)(ws@7.5.14)(zod@4.6.7)
+        version: 7.62.0(undici@8.13.1)(ws@8.21.0)(zod@4.6.7)
       tsx:
         specifier: ^4.23.15
         version: 4.23.15
@@ -5822,12 +5825,6 @@ snapshots:
       oniguruma-parser: 0.12.2
       regex: 6.1.0
       regex-recursion: 6.0.2
-
-  openai@7.62.0(undici@8.13.1)(ws@7.5.14)(zod@4.6.7):
-    optionalDependencies:
-      undici: 8.13.1
-      ws: 7.5.14
-      zod: 4.6.7
 
   openai@7.62.0(undici@8.13.1)(ws@8.21.0)(zod@4.6.7):
     optionalDependencies:

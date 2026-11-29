@@ -1,0 +1,104 @@
+---
+title: "Proof: recorded testnet runs"
+description: Every transaction of the recorded runs on the QoreChain testnet, in order, with what each one shows.
+---
+
+import { Steps, Aside } from "@astrojs/starlight/components";
+
+Three runs on the QoreChain testnet (`qorechain-diana`), each started and finished by the
+service's operator steps. The answers came from the local model. One account,
+`qor1sfwzuq5zc35pltf0n863f57nqq7dyapj6gqlyg`, was the service and the owner throughout; in the
+third run the agent had its own account.
+
+<Aside>
+  Native transaction hashes (upper case, no `0x`) can be found on the [QoreChain
+  explorer](https://explore.qore.network) switched to the testnet. EVM hashes (`0x…`) can be read with any EVM
+  client from `https://evm-testnet.qore.host`, for example with
+  [`observe-settlement.ts`](/guides/observe/#read-a-settlement-from-the-chain).
+</Aside>
+
+## Run 3: the agent's own account and its spending rules, 23 November 2026
+
+What it shows: the agent holds its own keys; its owner limits it with a rule the chain
+enforces; the chain refuses a top-up above the rule; the agent then pays for answers from what
+the allowance deposited.
+
+<Steps>
+
+1. **Window opened** for the service account, scoped to the escrow, the vault and fUSD:
+   <code class="hash">54DDEF5F8B359BCF6B0DD4A76275122A529FFEED67738BD9EF5FB49FF48F1D91</code>
+2. **The owner sends the agent 0.3 QOR**, for its two key registrations:
+   <code class="hash">F3A3FF89FEEE4193FAD53E175B19923925C321146A48D783B1582D8846CE1669</code>
+3. **The agent registers its ML-DSA-87 key**, with a proof of possession; read back as
+   registered, possession proven:
+   <code class="hash">693F0844F07235925996E95BBCA162FD6B30F2C053604F4E499F73A6251E6A14</code>
+4. **The agent registers its ML-KEM-1024 key:**
+   <code class="hash">E0C8C12D80A5CC6D2EEB111F4DAEBDD9C7470ED59943219D747AA23DD64127DC</code>
+5. **The owner links the agent's allowance key** with the rule fUSD only, 0.004 per
+   execution, 0.01 per UTC day, only the escrow's `depositFor`, for 7 days:
+   <code class="hash">7789DC8E32340D4A4271F178F720E9CA542570CEA6C9677A9638601BBCB0DE99</code>
+6. **The owner approves the escrow** for 0.02 fUSD:
+   <code class="hash">0x7c07282ac5306e585c5f51be667eb02771289bfd232dd51990ce2e39687d5457</code>
+7. **Top-up of 0.004 fUSD, within the rule: executed.** The agent's deposit went from 0 to 0.004:
+   <code class="hash">3E4C128E7D45DD54CD103D82AFB9FDE14EDA8F0E8DE745EF99D1B12985AD9D89</code>
+8. **Top-up of 0.006 fUSD, above the rule: refused by the chain**, "per-tx limit
+   4000erc20/0x9714…63CA exceeded (attempted 6000): spending limit exceeded". Nothing moved:
+   <code class="hash">A3F268B27F383616A8ADC4A28710E97731D6DDA3D100DFEADA26ADBD811857B4</code>
+9. **The agent pays for an answer** from its deposit: `Settled` 0.002 fUSD, 253,256 gas:
+   <code class="hash">0xda2abaac93ddbcee941c289b58d7dcf19c54f5b49169919bcac838ca59c639f4</code>
+10. **And a second one**, 243,716 gas:
+    <code class="hash">0x3f58d3a8cbcc5b2a017091086b002178d4067b96c1c27722e134411be8efd8c7</code>
+11. **Window closed:**
+    <code class="hash">6B5059FBCD19661DC5FCD45D89075D66AEE18DC873EFC8D1D04B4D4B2C72FF57</code>
+
+</Steps>
+
+Afterwards: the agent's deposit 0 fUSD; the owner's escrow allowance 0.016 fUSD (only the
+executed 0.004 was drawn); the owner's fUSD unchanged (0.004 out through the allowance, 0.004
+back as the two payments); the service's QOR 13.575140 → 12.620268.
+
+## Run 2: paying from a budget and from a deposit, 22 November 2026
+
+What it shows: a `402`, then six paid calls, three from a budget position and three from an fUSD
+deposit, each sealed both ways, each receipt verified, each settlement read back from the chain.
+
+<Steps>
+
+1. **Window opened**, scoped to the vault, the escrow and fUSD:
+   <code class="hash">57C3DDBFBD64AD4574CF0FA7683A0694A1D381B36C87EBD28F4A4F7A6191A2EE</code>
+2. **Budget position 2 opened** in the accelerated vault with 1 fUSD, and its buffer funded
+   with 0.006 fUSD:
+   <code class="hash">0x4608f826b92dc14bcf07b456bd69381a0fa5d8466e9136b09fd9f426f56870a3</code>,
+   <code class="hash">0x2046f4f555e5af1cc2a91bdf1d6a4a2404d69e52ddec7cba18d95f0d31429267</code>
+3. **0.006 fUSD deposited in the escrow:**
+   <code class="hash">0xb16d61aa6a9b25ee1cab14ee86622c456d45c9a2bd8ce1db383f3e9d9f7851f3</code>
+4. **Three calls paid from the budget**, each a `Spent` event of 0.002 fUSD (316,807,
+   299,983 and 299,887 gas):
+   <code class="hash">0xa4cfc0b4fd99e9132e0927ac0a4319d4d2f866b414582e44e0dca28fe9b98ec5</code>,
+   <code class="hash">0x9c865397b51a0a08d7e8c22c7979d56e6cfb885d36adf87eaba82a00b1849366</code>,
+   <code class="hash">0x21a3381d94edd7272dec510fa19516d519d0d2dfef073377985b5415b9a96ecb</code>
+5. **Three calls paid from the deposit**, each a `Settled` event of 0.002 fUSD (253,316,
+   253,280 and 243,848 gas):
+   <code class="hash">0x546e6b5a04314344f94cc60c9d7b2d352c7b1f80a300325e7a2f322ae90f0f71</code>,
+   <code class="hash">0x26e1f8192b0f7843af7a25ba4fd489eac66416c475532ec77396fd97cdacaee8</code>,
+   <code class="hash">0xfb2b851bb457dd11126745e710b632c82b1f4786f8c11edd5ebb391a943dd379</code>
+6. **Position 2 closed**, signed with ML-DSA-87; the principal and its simulated yield
+   returned:
+   <code class="hash">0x0c47b977000176a4e4715c348c08291ecef0e3459f02eda2ebac16dbb2197563</code>
+7. **Window closed:**
+   <code class="hash">6650A7E2510EB700BBE192CE64EC30018FDA9628D59643A91390130CCA020D9B</code>
+
+</Steps>
+
+## Run 1: paying from a budget without yield, 22 November 2026
+
+Budget vault `0x76DAC5461fF361f911e5F39810c9455a6180C180`, position 1. Three calls paid from it
+(277,687, 260,707 and 260,731 gas):
+
+<code class="hash">0xf8c32a815791aa8ace77264ecc92cb5fbe8b1c15bf21e122ea6c596cf31e4bb5</code>,
+<code class="hash">0x48c8181d268c5fb1d3eba8b4a24f301bfc50f87979143f7a7d0b6aa3b86444a2</code>,
+<code class="hash">0x72b2c0dfe4038cadd7370ba67911c42ccead716953fef3fe14510a6854b18db7</code>. Window
+<code class="hash">1F7B313542234B52016615861DE511CE5624EC0FEAB29510318ED6E128F7684E</code>, position opened
+<code class="hash">0xc75a8cbc16932f04f93a33c1331b3d80eaafeb900a56540d366643d59d496672</code>, closed
+<code class="hash">0xd8c14acc62565524c6264440984c4324f7632c4c83c360363f2cf3db6c0b22db</code>, window closed
+<code class="hash">945E681F35A844CDF9AF2581010F8D7420DE79A3D4F07F2E564FB07FAC2E2A6A</code>.

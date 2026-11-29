@@ -1,0 +1,42 @@
+---
+title: How a paid call works
+description: One paid call, from the first request to the opened answer, and where each step happens in the code.
+---
+
+import PaidCallDiagram from "../../../components/PaidCallDiagram.astro";
+
+<PaidCallDiagram />
+
+1. **The agent asks without a body.** Its first request carries `PQ402-Probe: 1` and no
+   prompt, so no plaintext leaves the agent before it knows the service seals.
+2. **The service answers `402 Payment Required`** with the price of one call for this model,
+   the ways it accepts payment, and the account whose keys seal and sign for it.
+3. **The agent reads the service's ML-KEM-1024 key from QoreChain's key registry**, not from
+   the `402`, so a man in the middle cannot substitute his own key.
+4. **The agent seals the prompt** to that key and **signs a payment with its ML-DSA-87 key**,
+   for exactly the quoted amount, bound to the hash of the method, the path and the sealed
+   body. The payment cannot be moved to another request.
+5. **The service checks the payment against the chain**: the payer's registered key with
+   proven possession, the signature, the nonce, and that the deposit or budget can cover it.
+   Junk is refused earlier, by size and rate limits, before any chain read.
+6. **The service opens the prompt, runs the model, and seals the answer** to the agent's
+   registered ML-KEM-1024 key.
+7. **The service settles the payment on chain**, sending the transaction and paying its gas.
+   The agent sends no transaction and needs no QOR.
+8. **The service returns the sealed answer** with a receipt signed by its own ML-DSA-87 key,
+   binding the request, the exact answer bytes and the settlement transaction.
+9. **The agent checks the receipt** against the service's key on chain, then opens the answer
+   with its own key. It refuses an answer whose receipt does not verify.
+
+A refused or failed call stops before step 7 and settles nothing.
+
+## Where it is in the code
+
+| Step       | Code                                                                             |
+| ---------- | -------------------------------------------------------------------------------- |
+| 1, 3, 4, 9 | `createPayingFetch` in `@pq-apps/overwinter-agent`, on PQ-402's paying fetch     |
+| 2, 5, 7, 8 | the payment gate inside `createService` in `@pq-apps/overwinter`                 |
+| 6          | `createService`'s handler and the [providers](/reference/api/overwinter/readme/) |
+
+The payment and sealing protocol is PQ-402, an extension of the x402 HTTP payment standard.
+Overwinter uses its published packages unchanged.

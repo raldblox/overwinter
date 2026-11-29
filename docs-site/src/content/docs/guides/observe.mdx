@@ -1,0 +1,68 @@
+---
+title: Observe settlements
+description: What the service logs and counts for each call, and how to read a settlement back from the chain.
+---
+
+import { Code } from "@astrojs/starlight/components";
+import observe from "../../../../examples/observe-settlement.ts?raw";
+
+## The log line
+
+One JSON line per chat call on stdout: the payer, the scheme, the amount, the settlement
+transaction and the token counts, never the prompt, the answer, the payment header or a key.
+The fields of one line (time, id, duration and token counts left out here):
+
+```json
+{
+  "level": "info",
+  "msg": "chat completion",
+  "method": "POST",
+  "route": "chat",
+  "status": 200,
+  "model": "overwinter-local",
+  "provider": "local",
+  "payer": "0xd8f870af4560E19987adA8ef9Aa2Df6cc30cFF50",
+  "scheme": "pq-erc20",
+  "amount": "2000",
+  "transaction": "0xda2abaac93ddbcee941c289b58d7dcf19c54f5b49169919bcac838ca59c639f4"
+}
+```
+
+A refused payment logs its reason in `error`, for example `invalid_pq402_request_hash`.
+
+## Metrics
+
+`GET /metrics` serves Prometheus counters with no payer labels:
+
+| Metric                                  | Labels            | Counts                                            |
+| --------------------------------------- | ----------------- | ------------------------------------------------- |
+| `overwinter_payments_settled_total`     | `scheme`          | payments settled on chain                         |
+| `overwinter_revenue_atomic_total`       | `scheme`          | atomic fUSD received                              |
+| `overwinter_payment_refusals_total`     | `reason`          | payments refused before settlement                |
+| `overwinter_settlement_failures_total`  |                   | calls whose model ran but whose settlement failed |
+| `overwinter_upstream_tokens_total`      | `model`, `kind`   | tokens the provider reported                      |
+| `overwinter_upstream_cost_atomic_total` | `model`           | estimated upstream cost                           |
+| `overwinter_cost_overruns_total`        | `model`           | calls that cost more than the quoted worst case   |
+| `overwinter_limit_refusals_total`       | `limit`           | requests refused by an abuse limit                |
+| `overwinter_idempotent_replays_total`   |                   | paid answers sent again to an identical retry     |
+| `overwinter_requests_total`             | `route`, `status` | HTTP requests                                     |
+
+`GET /health` answers `503` with `"chain": "unreachable"` when the service cannot read the
+chain, since it can then neither check nor settle a payment.
+
+## Read a settlement from the chain
+
+Each paid call is one transaction. Its receipt holds the escrow's `Settled` event (a payment
+from a deposit) or the vault's `Spent` event (a payment from a budget):
+
+<Code code={observe} lang="ts" title="observe-settlement.ts" />
+
+For the call above it prints:
+
+```text
+Settled: 0xd8f870af4560E19987adA8ef9Aa2Df6cc30cFF50 paid 0x825c2e0282c4681fad2f99F514d3D3003cd27432 0.002 fUSD for request 0x202a1ee5a84c8797a6218b4fe9c97bce0983142a27fa09540b237ce15ce13595
+block 10583546, gas 253256, status success
+```
+
+The `request` is the hash the agent's payment was bound to: the method, the path and the
+sealed body. It is the same value the agent signed and the service's receipt names.

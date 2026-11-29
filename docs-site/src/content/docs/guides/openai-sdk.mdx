@@ -1,0 +1,46 @@
+---
+title: Call it from the OpenAI SDK
+description: Keep your OpenAI client; change its fetch and base URL so each call is paid and each answer opened.
+---
+
+import { Code } from "@astrojs/starlight/components";
+import openaiSdk from "../../../../examples/openai-sdk.ts?raw";
+
+If your agent already uses the official OpenAI SDK, you keep it. You change three options:
+
+- `baseURL`: the service's base path for the model you buy, `https://your-service/m/<model>/v1`.
+  The price is per model, so the model is chosen by path.
+- `fetch`: the paying fetch from `createPayingFetch` (in `@pq-apps/overwinter-agent` 0.1.1 or
+  later). It answers each `402` with a signed payment, seals the prompt, checks the service's
+  receipt and opens the sealed answer.
+- `maxRetries: 0`: an SDK retry would be a second payment. The paying fetch resends a paid
+  request that failed on the network unchanged instead, and the service answers an identical
+  retry from memory without charging again.
+
+`apiKey` can be any string: there is no account.
+
+<Code code={openaiSdk} lang="ts" title="openai-agent.ts" />
+
+## When a payment is refused
+
+The SDK turns any error thrown by its `fetch` into a generic connection error.
+`paying.lastRefusal()` keeps the real reason: its message names the code, for example
+`insufficient_funds` when the deposit is spent, or reads `price 10000 exceeds the limit 5000`
+when the service asks more than your `maxPrice`. See [Errors](/reference/errors/).
+
+## What you get back
+
+A normal `chat.completion`, plus an `overwinter` field the SDK ignores, with the price paid and
+the service's estimate of its upstream cost, both in atomic fUSD:
+
+```json
+"overwinter": { "price": "2000", "upstreamCost": "16", "maxOutputTokens": 512, "provider": "local" }
+```
+
+`paying.lastPayment()` has the payment itself: the scheme, the amount, the settlement
+transaction and the receipt the agent verified.
+
+## Not supported
+
+Streaming (an answer is sealed and settled whole), tools, `n` above 1, and content other than
+text. The service answers `400` and charges nothing.

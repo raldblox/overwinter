@@ -1,0 +1,103 @@
+---
+// One paid call, from the agent's first request to the opened answer.
+---
+
+<figure class="paid-call">
+  <svg viewBox="0 0 760 520" role="img" aria-labelledby="paid-call-title paid-call-desc">
+    <title id="paid-call-title">A paid call</title>
+    <desc id="paid-call-desc">
+      The agent asks without paying and gets 402 with a price. It seals the prompt to the service's
+      registered key, signs a payment bound to that request and sends it. The service checks the payment
+      against QoreChain, runs the model, seals the answer to the agent's key, settles on chain and returns the
+      sealed answer with a signed receipt, which the agent checks before opening.
+    </desc>
+    <defs>
+      <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+        <path d="M0,0 L10,5 L0,10 z" class="head"></path>
+      </marker>
+    </defs>
+    <g class="lane">
+      <rect x="20" y="16" width="170" height="44" rx="8"></rect>
+      <text x="105" y="44">Agent</text>
+      <rect x="295" y="16" width="170" height="44" rx="8"></rect>
+      <text x="380" y="44">Overwinter</text>
+      <rect x="570" y="16" width="170" height="44" rx="8"></rect>
+      <text x="655" y="44">QoreChain</text>
+      <line x1="105" y1="60" x2="105" y2="505"></line>
+      <line x1="380" y1="60" x2="380" y2="505"></line>
+      <line x1="655" y1="60" x2="655" y2="505"></line>
+    </g>
+    <g class="msg">
+      <line x1="105" y1="95" x2="378" y2="95" marker-end="url(#arrow)"></line>
+      <text x="242" y="88">1. POST, no body yet</text>
+      <line x1="380" y1="130" x2="107" y2="130" marker-end="url(#arrow)"></line>
+      <text x="242" y="123">2. 402: price, how to pay</text>
+      <line x1="105" y1="165" x2="653" y2="165" marker-end="url(#arrow)" class="read"></line>
+      <text x="380" y="158">3. read the service's ML-KEM-1024 key</text>
+      <line x1="105" y1="215" x2="378" y2="215" marker-end="url(#arrow)"></line>
+      <text x="242" y="200">4. sealed prompt +</text>
+      <text x="242" y="210" class="small">ML-DSA-87 payment bound to it</text>
+      <line x1="380" y1="250" x2="653" y2="250" marker-end="url(#arrow)" class="read"></line>
+      <text x="517" y="243">5. check key, nonce, funds</text>
+      <text x="380" y="292" class="note">6. open the prompt, run the model,</text>
+      <text x="380" y="310" class="note">seal the answer to the agent's key</text>
+      <line x1="380" y1="345" x2="653" y2="345" marker-end="url(#arrow)"></line>
+      <text x="517" y="338">7. settle (the service pays gas)</text>
+      <line x1="380" y1="395" x2="107" y2="395" marker-end="url(#arrow)"></line>
+      <text x="242" y="380">8. 200: sealed answer +</text>
+      <text x="242" y="390" class="small">receipt signed with ML-DSA-87</text>
+      <text x="105" y="440" class="note">9. check the receipt</text>
+      <text x="105" y="458" class="note">against the service's</text>
+      <text x="105" y="476" class="note">on-chain key, then open</text>
+    </g>
+  </svg>
+</figure>
+
+<style>
+  .paid-call {
+    margin: 1.5rem 0;
+  }
+  svg {
+    width: 100%;
+    height: auto;
+    font-family: var(--sl-font);
+  }
+  .lane rect {
+    fill: var(--sl-color-gray-6);
+    stroke: var(--sl-color-gray-4);
+  }
+  .lane text {
+    fill: var(--sl-color-white);
+    font-size: 17px;
+    font-weight: 600;
+    text-anchor: middle;
+  }
+  .lane line {
+    stroke: var(--sl-color-gray-5);
+    stroke-dasharray: 4 6;
+  }
+  .msg line {
+    stroke: var(--sl-color-accent);
+    stroke-width: 2;
+  }
+  .msg line.read {
+    stroke: var(--sl-color-gray-3);
+    stroke-dasharray: 6 4;
+  }
+  .msg text {
+    fill: var(--sl-color-gray-1);
+    font-size: 14px;
+    text-anchor: middle;
+  }
+  .msg text.small {
+    font-size: 12px;
+    fill: var(--sl-color-gray-2);
+  }
+  .msg text.note {
+    fill: var(--sl-color-gray-2);
+    font-size: 13px;
+  }
+  .head {
+    fill: var(--sl-color-accent);
+  }
+</style>
