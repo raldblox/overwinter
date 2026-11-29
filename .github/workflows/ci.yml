@@ -34,3 +34,23 @@ jobs:
         run: pnpm typecheck
       - name: Test
         run: pnpm test
+
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Build the packages
+        run: pnpm build
+      - name: Type-check the samples
+        run: pnpm --filter @pq-apps/overwinter-docs run typecheck
+      - name: Build the site (fails on a broken internal link)
+        run: pnpm docs:build
+      - name: Run the local quickstart and the samples
+        run: pnpm --filter @pq-apps/overwinter-docs run quickstart
