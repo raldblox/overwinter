@@ -5,16 +5,56 @@ description: Every transaction of the recorded runs on the QoreChain testnet, in
 
 import { Steps, Aside } from "@astrojs/starlight/components";
 
-Four runs on the QoreChain testnet (`qorechain-diana`), each started and finished by the
+Five runs on the QoreChain testnet (`qorechain-diana`), each started and finished by the
 service's operator steps. The answers came from the local model. One account,
 `qor1sfwzuq5zc35pltf0n863f57nqq7dyapj6gqlyg`, was the service and the owner throughout; in the
-third and fourth runs the agent had its own account.
+third, fourth and fifth runs the agent had its own account.
 
 <Aside>
   Native transaction hashes (upper case, no `0x`) can be found on the [QoreChain
   explorer](https://explore.qore.network) switched to the testnet. EVM hashes (`0x…`) can be read with any EVM
   client from `https://evm-testnet.qore.host`, for example with
   [`observe-settlement.ts`](/guides/observe/#read-a-settlement-from-the-chain).
+</Aside>
+
+## Run 5: the whole flow in one take, 29 November 2026
+
+What it shows, in order: the owner limits the agent with a rule the chain enforces, the
+service asks for payment, the agent pays and gets a sealed answer, the chain refuses a top-up
+above the rule, and the operator reads the settlement back from the chain.
+
+<Steps>
+
+1. **Window opened** for the service, scoped to the vault, the escrow and fUSD:
+   <code class="hash">875E2754BE14059AD5065A43E956603365746E88F6BE8DEDEC2A93F2FC36EEBC</code>
+2. **The owner links the agent's key** with the rule fUSD only, 0.004 per execution, 0.01 per
+   UTC day, only the escrow's `depositFor`, until 6 December:
+   <code class="hash">5F64B6ACB809097EBD50966780CD2E3979B603E5E32F0423BAFCB3418DA10F1C</code>
+3. **The owner approves the escrow** for 0.01 fUSD:
+   <code class="hash">0xa3333f59e6a8dab63cb16799de7f58c3c80daf4933a4d58326e1181686634a5a</code>
+4. **Top-up of 0.004 fUSD, within the rule: executed.** The agent's deposit went from 0 to
+   0.004:
+   <code class="hash">9C76833887FAB9481F9C37FB1F838F56DE476FFF3673FCD0D1D5FEF5D0C544C9</code>
+5. **Asked without payment**, the service answered `402 Payment Required`, price 0.002 fUSD.
+6. **The agent pays from its deposit**: prompt sealed, receipt verified, `Settled` 0.002 fUSD
+   in block 10,961,527, 253,184 gas:
+   <code class="hash">0x6fb3647ac442b8ceecb8abc883afcd9fc84b810e2135266b8ef51f318b8c3992</code>
+7. **Top-up of 0.006 fUSD, above the rule: refused by the chain**, "per-tx limit
+   4000erc20/0x9714…63CA exceeded (attempted 6000): spending limit exceeded". The deposit
+   stayed at 0.002:
+   <code class="hash">EEBDD273E43810D5FE256BA151CF8D53D1073684CFD6E62F30B702F29C040A55</code>
+8. **The operator reads the settlement back** with
+   [`observe-settlement.ts`](/guides/observe/#read-a-settlement-from-the-chain): the agent's
+   account paid the service 0.002 fUSD for request
+   `0x4a5b4f626245b7e80e6a6b28c63875729a43e030b41579e538afd5508ccdff15`.
+9. **Window closed:**
+   <code class="hash">682F36BE6B6C70C5063B63E1DBB916416D96E98570E4DF3F626D8C0B034BC766</code>
+
+</Steps>
+
+<Aside>
+  The rule also caps the allowance at **0.01 fUSD per UTC day**. Runs 4 and 5 each topped up 0.004 on 29
+  November, 0.008 in all, so a third top-up of 0.004 that day is refused by the daily limit until 00:00 UTC.
 </Aside>
 
 ## Run 4: the testnet quickstart, 29 November 2026
