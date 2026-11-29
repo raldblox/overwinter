@@ -4,6 +4,7 @@ description: Link the agent's key to the owner's account under rules the chain e
 ---
 
 import { Code, Steps, Aside } from "@astrojs/starlight/components";
+import terms from "../../../../examples/allowance-terms.ts?raw";
 import link from "../../../../examples/link-allowance.ts?raw";
 import topUp from "../../../../examples/top-up.ts?raw";
 
@@ -31,6 +32,10 @@ not what the call claims.
 1. **The owner links the key.** One native transaction from the owner's account with two
    messages, `MsgUpdateSpendingRules` and `MsgRegisterAuthenticator`, and a proof of
    possession made with the agent's key:
+
+   The limits live in one file that both sides import:
+
+   <Code code={terms} lang="ts" title="allowance-terms.ts" />
 
    <Code code={link} lang="ts" title="link-allowance.ts" />
 

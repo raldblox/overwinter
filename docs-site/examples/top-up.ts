@@ -6,7 +6,7 @@ import { agentIdentity, allowanceKey, topUpMessage } from "@pq-apps/overwinter-a
 import { deriveUnifiedAccount, fetchAuthNonce, resolveEvmAuthDigestVersion } from "@qorechain/sdk";
 import { parseUnits } from "viem";
 import { REST, broadcast, net, requireEnv } from "./chain.js";
-import { terms } from "./link-allowance.js";
+import { terms } from "./allowance-terms.js";
 
 const amount = parseUnits(process.argv[2] ?? "0.004", 6);
 const ownerMnemonic = requireEnv("OWNER_MNEMONIC");

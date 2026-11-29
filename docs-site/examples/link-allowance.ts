@@ -1,17 +1,10 @@
 // The owner links the agent's allowance key to the owner's account, with a spending rule the
 // chain enforces on every execution. Run by the owner, with the owner's phrase.
 //   OWNER_MNEMONIC="..." AGENT_MNEMONIC="..." npx tsx link-allowance.ts
-import { allowanceKey, linkMessages, type AllowanceTerms } from "@pq-apps/overwinter-agent";
+import { allowanceKey, linkMessages } from "@pq-apps/overwinter-agent";
 import { deriveUnifiedAccount } from "@qorechain/sdk";
+import { terms } from "./allowance-terms.js";
 import { broadcast, net, requireEnv } from "./chain.js";
-
-const ESCROW = "0xb7384fe171670fba5af74fc8f5aa99ef084025cd"; // the PQ-402 escrow on the testnet
-
-export const terms: AllowanceTerms = {
-  escrow: ESCROW, // the only contract the key may call: escrow.depositFor(agent, amount)
-  perExecution: 4_000n, // at most 0.004 fUSD per execution
-  daily: 10_000n, // at most 0.01 fUSD per UTC day
-};
 
 const ownerMnemonic = requireEnv("OWNER_MNEMONIC");
 const owner = await deriveUnifiedAccount(ownerMnemonic, 0);
