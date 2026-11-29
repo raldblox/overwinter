@@ -58,11 +58,23 @@ with `node --env-file=.env --import tsx <file>`.
 
    <Code code={payTestnet} lang="ts" title="pay-testnet.ts" />
 
-   {/* TESTNET-OUTPUT */}
+   Its output on 29 November 2026:
+
+   ```text
+   Local model answer. Received 1 message(s), 30 bytes, conversation digest a0c017ac41485c31. Your last message had 5 word(s): What does one call cost?
+   paid 0.002 fUSD with pq-erc20
+   transaction 0xaa3f69a6ed5b5838d597e9ec01565c78ff0e2eb258e7cb79efbe1420da95cbe5
+   receipt from 0x825c2e0282c4681fad2f99F514d3D3003cd27432, verified against its on-chain key
+   ```
 
 6. **Check the settlement.** Read the escrow's `Settled` event back from the transaction:
 
    <Code code={observe} lang="ts" title="observe-settlement.ts" />
+
+   ```text
+   Settled: 0xd8f870af4560E19987adA8ef9Aa2Df6cc30cFF50 paid 0x825c2e0282c4681fad2f99F514d3D3003cd27432 0.002 fUSD for request 0xe40ac83d4d86902d555228bf924598586764fa16d3c3f6fb77f281b0ca0c3833
+   block 10948021, gas 253364, status success
+   ```
 
    EVM transaction hashes have no page on the QoreChain explorer today; native transaction
    hashes do ([https://explore.qore.network](https://explore.qore.network), switched to the testnet).

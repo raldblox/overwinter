@@ -5,10 +5,10 @@ description: Every transaction of the recorded runs on the QoreChain testnet, in
 
 import { Steps, Aside } from "@astrojs/starlight/components";
 
-Three runs on the QoreChain testnet (`qorechain-diana`), each started and finished by the
+Four runs on the QoreChain testnet (`qorechain-diana`), each started and finished by the
 service's operator steps. The answers came from the local model. One account,
 `qor1sfwzuq5zc35pltf0n863f57nqq7dyapj6gqlyg`, was the service and the owner throughout; in the
-third run the agent had its own account.
+third and fourth runs the agent had its own account.
 
 <Aside>
   Native transaction hashes (upper case, no `0x`) can be found on the [QoreChain
@@ -16,6 +16,28 @@ third run the agent had its own account.
   client from `https://evm-testnet.qore.host`, for example with
   [`observe-settlement.ts`](/guides/observe/#read-a-settlement-from-the-chain).
 </Aside>
+
+## Run 4: the testnet quickstart, 29 November 2026
+
+What it shows: the [testnet quickstart](/getting-started/quickstart-testnet/) works as
+written, with the docs' own samples.
+
+<Steps>
+
+1. **Window opened** for the service with `open-window.ts`, scoped to the escrow:
+   <code class="hash">F669FFE1F392F6D4858ECB8E0A651EBBD56A7F20B09CEF1741A837C9802183E4</code>
+2. **The agent tops up its deposit** with `top-up.ts`, 0.004 fUSD through its allowance:
+   executed
+   <code class="hash">C81C6D968AFC131FCC6D12F1F1159F5E8A76A8F9C3A3A0E6C18FA5BC30C0FF28</code>. An earlier
+   version of the samples also re-linked the allowance key with the same rule (expiry moved to 6 December):
+   <code class="hash">719C5D160FCC640DCE5F9A7D7F5FA94C8DEF2CC036DB82C94EEFD04C405361A3</code>
+3. **The service starts in testnet mode** and checks its own keys on chain.
+4. **The agent pays with `pay-testnet.ts`**: `Settled` 0.002 fUSD, 253,364 gas:
+   <code class="hash">0xaa3f69a6ed5b5838d597e9ec01565c78ff0e2eb258e7cb79efbe1420da95cbe5</code>
+5. **Window closed:**
+   <code class="hash">98AAFB56D0A84ED9851AAA7D285785854383352BA4CD9546825AD53CC3CDDEEC</code>
+
+</Steps>
 
 ## Run 3: the agent's own account and its spending rules, 23 November 2026
 
