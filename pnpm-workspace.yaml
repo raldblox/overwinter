@@ -1,3 +1,4 @@
 packages:
   - service
   - agent
+  - docs-site

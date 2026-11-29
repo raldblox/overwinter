@@ -10,7 +10,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "build": "pnpm -r run build",
+    "build": "pnpm -r --filter=!@pq-apps/overwinter-docs run build",
     "test": "vitest run",
     "typecheck": "pnpm -r run typecheck && tsc -p test",
     "lint": "eslint .",
@@ -19,7 +19,9 @@
     "service": "pnpm --filter @pq-apps/overwinter run dev",
     "agent": "pnpm --filter @pq-apps/overwinter-agent run start",
     "demo": "tsx scripts/demo.ts",
-    "brand": "tsx scripts/brand.ts"
+    "brand": "tsx scripts/brand.ts",
+    "docs:build": "pnpm --filter @pq-apps/overwinter-docs run build",
+    "docs:dev": "pnpm --filter @pq-apps/overwinter-docs run dev"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

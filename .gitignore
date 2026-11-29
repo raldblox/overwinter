@@ -30,3 +30,9 @@ broadcast/
 
 # Vercel project link
 .vercel/
+
+# Astro
+.astro/
+
+# Generated API reference
+docs-site/src/content/docs/reference/api/

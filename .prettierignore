@@ -2,3 +2,6 @@ pnpm-lock.yaml
 **/dist
 **/coverage
 **/*.md
+docs-site/dist
+docs-site/.astro
+docs-site/src/content/docs/reference/api

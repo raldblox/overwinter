@@ -1,0 +1,36 @@
+{
+  "name": "@pq-apps/overwinter-docs",
+  "version": "0.1.1",
+  "private": true,
+  "description": "The Overwinter documentation site (Astro Starlight).",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "typecheck": "tsc -p examples --noEmit",
+    "quickstart": "tsx examples/quickstart-check.ts"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "0.43.1",
+    "astro": "7.4.13",
+    "sharp": "0.35.5",
+    "starlight-links-validator": "0.27.0",
+    "starlight-typedoc": "0.23.3",
+    "typedoc": "0.28.20",
+    "typedoc-plugin-markdown": "4.14.1"
+  },
+  "devDependencies": {
+    "@cosmjs/stargate": "^0.39.0",
+    "@pq-apps/overwinter": "workspace:*",
+    "@pq-apps/overwinter-agent": "workspace:*",
+    "@pq402/scheme-qorechain": "0.2.1",
+    "@qorechain/sdk": "0.14.0",
+    "@types/node": "^24.19.2",
+    "openai": "7.62.0",
+    "tsx": "^4.23.15",
+    "typescript": "~5.9.3",
+    "viem": "^2.40.0"
+  }
+}

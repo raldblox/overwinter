@@ -1,0 +1,31 @@
+{
+  "defaultModel": "small",
+  "models": [
+    {
+      "id": "small",
+      "provider": "upstream",
+      "upstreamModel": "gpt-4o-mini",
+      "description": "A small hosted model, worst case 4,096 tokens in and 512 out.",
+      "inputPerMTok": "150000",
+      "outputPerMTok": "600000",
+      "maxInputTokens": 4096,
+      "maxOutputTokens": 512,
+      "marginBps": 5000,
+      "settlementFee": "600",
+      "roundTo": "1000"
+    },
+    {
+      "id": "small-long",
+      "provider": "upstream",
+      "upstreamModel": "gpt-4o-mini",
+      "description": "The same model with room for longer prompts and answers, so a higher price.",
+      "inputPerMTok": "150000",
+      "outputPerMTok": "600000",
+      "maxInputTokens": 32000,
+      "maxOutputTokens": 2048,
+      "marginBps": 5000,
+      "settlementFee": "600",
+      "roundTo": "1000"
+    }
+  ]
+}
