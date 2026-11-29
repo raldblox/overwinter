@@ -33,7 +33,8 @@ function card(width: number, height: number, shot: string): string {
     .left{width:46%;padding:${px(96)} ${px(40)} ${px(80)} ${px(96)};display:flex;flex-direction:column;justify-content:center}
     .name{display:flex;align-items:center;gap:${px(16)};font-size:${px(26)};letter-spacing:.14em;text-transform:uppercase;color:#8fd3ff;margin-bottom:${px(36)}}
     .name img{width:${px(48)};height:${px(48)}}
-    .claim{font-size:${px(54)};line-height:1.12;font-weight:650;margin:0 0 ${px(44)}}
+    .claim{font-size:${px(58)};line-height:1.1;font-weight:650;margin:0 0 ${px(24)}}
+    .lede{font-size:${px(26)};line-height:1.35;color:#c9d2dc;margin:0 0 ${px(40)}}
     ul{list-style:none;margin:0;padding:0;display:grid;gap:${px(16)}}
     li{font-size:${px(25)};color:#b5bec9;padding-left:${px(32)};position:relative}
     li:before{content:"";position:absolute;left:0;top:.42em;width:${px(13)};height:${px(13)};border-radius:3px;background:#8be0a4}
@@ -43,7 +44,8 @@ function card(width: number, height: number, shot: string): string {
   </style></head><body>
     <div class="left">
       <div class="name"><img src="data:image/svg+xml;base64,${Buffer.from(readFileSync(at("site/favicon.svg"))).toString("base64")}">Overwinter</div>
-      <p class="claim">Inference an agent pays for per call, with no account and no API key. The answer is sealed to the agent.</p>
+      <p class="claim">Let agents pay for your model, one call at a time.</p>
+      <p class="lede">Open-source software you run in front of your model. No accounts, no API keys; each answer sealed to the agent that paid.</p>
       <ul>${PROOF.map((p) => `<li>${p}</li>`).join("")}</ul>
     </div>
     <div class="right"><img src="data:image/png;base64,${shot}"></div>
