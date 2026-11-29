@@ -636,6 +636,19 @@ async function runAgent(callsArg = "2") {
       maxPrice: 5_000n,
     });
     console.log(`agent ${agent.address} pays service ${owner.address}`);
+    const unpaid = await fetch(`${url}/v1/chat/completions`, {
+      method: "POST",
+      headers: { "PQ402-Probe": "1" },
+    });
+    const required = unpaid.headers.get("PAYMENT-REQUIRED");
+    const offer = required
+      ? (JSON.parse(Buffer.from(required, "base64").toString("utf8")) as {
+          accepts: { scheme: string; amount: string }[];
+        })
+      : undefined;
+    console.log(
+      `unpaid call: ${unpaid.status} ${unpaid.statusText}${offer ? `, price ${offer.accepts.map((a) => `${fusd(BigInt(a.amount))} (${a.scheme})`).join(", ")}` : ""}`,
+    );
     for (let n = 1; n <= Number(callsArg); n++) {
       const a = await paying.ask(`Call ${n} from the agent's own account: what did this cost?`);
       const tx = a.payment.settlement.transaction as Hex;
