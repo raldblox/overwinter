@@ -1,19 +1,32 @@
 ---
 title: Overwinter
-description: Inference an AI agent pays for one call at a time, with no account and no API key; the answer is sealed to the agent.
+description: Let agents pay for your model, one call at a time. Open-source software you run in front of your model or an OpenAI-compatible API; no accounts, no API keys, each answer sealed to the agent that paid.
 ---
 
 import { Code, LinkCard, CardGrid, Tabs, TabItem } from "@astrojs/starlight/components";
 import home from "../../../examples/home.ts?raw";
+import DeploymentDiagram from "../../components/DeploymentDiagram.astro";
 
-Overwinter is an inference service an AI agent pays for one call at a time, with no account
-and no API key, and whose answers only that agent can read. It is for developers whose agents
-call language models.
+**Let agents pay for your model, one call at a time.**
+
+Overwinter is not a model provider. It is open-source software you run in front of a model:
+your own, served through any OpenAI-compatible server, or a hosted OpenAI-compatible API you
+already pay for. It turns that model into an endpoint AI agents pay for one call at a time, with
+no account and no API key, and it seals each answer to the agent that paid.
+
+<DeploymentDiagram />
 
 A call without payment gets `402 Payment Required` with a fixed price. The agent pays for
-exactly that call with an ML-DSA-87 signature, settled on QoreChain, and gets the answer
-encrypted with ML-KEM-1024 to its own key. Your agent keeps the OpenAI SDK; only its `fetch`
-changes.
+exactly that call with an ML-DSA-87 signature, settled on QoreChain to your account, and gets
+the answer encrypted with ML-KEM-1024 to its own key. The upstream key stays on your server.
+
+**Run it** in front of your model (local mode needs no chain and no funds):
+
+```sh
+npx @pq-apps/overwinter
+```
+
+**Pay it from an agent.** The agent keeps the OpenAI SDK; only its `fetch` changes:
 
 <Tabs syncKey="pkg">
   <TabItem label="pnpm">

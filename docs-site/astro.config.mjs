@@ -15,7 +15,7 @@ export default defineConfig({
     starlight({
       title: "Overwinter",
       description:
-        "Inference an AI agent pays for one call at a time, with no account and no API key; the answer is sealed to the agent.",
+        "Let agents pay for your model, one call at a time: open-source software you run in front of your model, with no accounts, no API keys, and each answer sealed to the agent that paid.",
       logo: { src: "./src/assets/logo.svg", replacesTitle: false },
       favicon: "/favicon.svg",
       head: [

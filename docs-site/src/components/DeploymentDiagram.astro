@@ -1,0 +1,93 @@
+---
+// Where Overwinter runs: between the paying agent and the model you already serve or pay for.
+---
+
+<figure class="deployment">
+  <svg viewBox="0 0 760 210" role="img" aria-labelledby="deploy-title deploy-desc">
+    <title id="deploy-title">Where Overwinter runs</title>
+    <desc id="deploy-desc">
+      An agent sends a paid, sealed request to Overwinter, which runs on your server. Overwinter forwards
+      it to your model or to an upstream API you pay for, and returns the answer sealed to the agent, with a
+      receipt. Payments settle on QoreChain to your account.
+    </desc>
+    <defs>
+      <marker id="deploy-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+        <path d="M0,0 L10,5 L0,10 z" class="head"></path>
+      </marker>
+    </defs>
+    <g class="box">
+      <rect x="10" y="40" width="160" height="70" rx="10"></rect>
+      <text x="90" y="72">AI agent</text>
+      <text x="90" y="94" class="sub">its own keys</text>
+    </g>
+    <g class="box main">
+      <rect x="290" y="30" width="190" height="90" rx="10"></rect>
+      <text x="385" y="68">Overwinter</text>
+      <text x="385" y="92" class="sub">on your server</text>
+    </g>
+    <g class="box">
+      <rect x="600" y="40" width="150" height="70" rx="10"></rect>
+      <text x="675" y="68">Your model</text>
+      <text x="675" y="90" class="sub">or an upstream API</text>
+    </g>
+    <g class="flow">
+      <line x1="170" y1="62" x2="288" y2="62" marker-end="url(#deploy-arrow)"></line>
+      <text x="229" y="54">pays, sealed</text>
+      <line x1="290" y1="92" x2="172" y2="92" marker-end="url(#deploy-arrow)"></line>
+      <text x="231" y="110">sealed answer</text>
+      <line x1="480" y1="62" x2="598" y2="62" marker-end="url(#deploy-arrow)"></line>
+      <text x="539" y="54">prompt</text>
+      <line x1="600" y1="92" x2="482" y2="92" marker-end="url(#deploy-arrow)"></line>
+      <text x="541" y="110">answer</text>
+      <line x1="385" y1="120" x2="385" y2="168" class="chain" marker-end="url(#deploy-arrow)"></line>
+      <text x="385" y="192">settles on QoreChain to your account</text>
+    </g>
+  </svg>
+</figure>
+
+<style>
+  .deployment {
+    margin: 1.25rem 0 1.75rem;
+  }
+  svg {
+    width: 100%;
+    height: auto;
+    font-family: var(--sl-font);
+  }
+  .box rect {
+    fill: var(--sl-color-gray-6);
+    stroke: var(--sl-color-gray-4);
+  }
+  .box.main rect {
+    fill: var(--sl-color-accent-low);
+    stroke: var(--sl-color-accent);
+    stroke-width: 2;
+  }
+  .box text {
+    fill: var(--sl-color-white);
+    font-size: 18px;
+    font-weight: 600;
+    text-anchor: middle;
+  }
+  .box text.sub {
+    fill: var(--sl-color-gray-2);
+    font-size: 13px;
+    font-weight: 400;
+  }
+  .flow line {
+    stroke: var(--sl-color-accent);
+    stroke-width: 2;
+  }
+  .flow line.chain {
+    stroke: var(--sl-color-gray-3);
+    stroke-dasharray: 5 4;
+  }
+  .flow text {
+    fill: var(--sl-color-gray-2);
+    font-size: 13px;
+    text-anchor: middle;
+  }
+  .head {
+    fill: var(--sl-color-accent);
+  }
+</style>
