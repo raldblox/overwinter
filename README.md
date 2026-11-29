@@ -5,8 +5,9 @@ API key, and the answer is sealed to the agent.**
 
 ![Overwinter: the claim beside a recorded testnet run](docs/cover.png)
 
-Live demo page: <https://overwinter-henna.vercel.app> (a recorded run; the
-service itself is self-hosted).
+**Documentation: <https://overwinter-henna.vercel.app>**: a quickstart that runs
+on your machine in under 5 minutes with no funds, guides, concepts, the API
+reference and the recorded testnet runs. The service is self-hosted.
 
 ## The problem
 
@@ -290,7 +291,8 @@ mainnet. fUSD and QOR are test tokens.
 | [`agent/`](agent) | the paying client: the agent's own keys, the OpenAI SDK over a paying fetch, the allowance |
 | [`test/`](test) | end to end: the agent against the local service, the real entry points and `pnpm demo` |
 | [`scripts/`](scripts) | `demo.ts`, the whole flow in one process; `brand.ts`, the cover and link preview |
-| [`site/`](site) | the static demo page |
+| [`docs-site/`](docs-site) | the documentation site (Astro Starlight); its code samples in `docs-site/examples/` are type-checked and run in CI |
+| [`site/`](site) | the earlier one-page record of a run; source of the cover image |
 | [`docs/decisions/`](docs/decisions) | pricing, settlement, upstream payment, logging, limits, the allowance |
 | [`docs/threat-model.md`](docs/threat-model.md) | what is defended and what is not |
 
