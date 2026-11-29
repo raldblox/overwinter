@@ -1,13 +1,24 @@
 # Overwinter
 
-**An AI agent can buy inference one call at a time, with no account and no
-API key, and the answer is sealed to the agent.**
+**Let agents pay for your model, one call at a time.**
+
+Overwinter is not a model provider. It is open-source software you run in
+front of a model: your own, served through any OpenAI-compatible server, or a
+hosted OpenAI-compatible API you already pay for.
+It turns that model into an endpoint AI agents pay for one call at a time,
+with no account and no API key, and it seals each answer to the agent that
+paid.
+
+```
+agent ──► Overwinter (your server) ──► your model, or an upstream API
+      ◄──  sealed answer + receipt  ◄──
+```
 
 ![Overwinter: the claim beside a recorded testnet run](docs/cover.png)
 
 **Documentation: <https://overwinter-henna.vercel.app>**: a quickstart that runs
 on your machine in under 5 minutes with no funds, guides, concepts, the API
-reference and the recorded testnet runs. The service is self-hosted.
+reference and the recorded testnet runs.
 
 ## The problem
 
@@ -15,15 +26,18 @@ An agent that calls language models needs an API account, which it cannot
 open, and a key, which it then holds. A shared API key is an unlimited credit
 line for whoever copies it; a funded wallet gives its whole balance to
 whoever steals the wallet's key. Neither says how much the agent may spend,
-on what, or for how long.
+on what, or for how long. And if you serve a model, you cannot sell it to
+agents without giving each of them an account.
 
 ## What Overwinter does
 
-Overwinter is an inference service with the OpenAI chat completions API. A
-call without payment is answered `402 Payment Required` with a fixed price
-for that call (0.002 fUSD for the default model). The agent pays for exactly
-that call with a post-quantum signature and gets the answer, encrypted to a
-key only it holds. There is nothing to sign up for and no key to leak.
+You run Overwinter on your server, in front of your model or of an upstream
+API (it holds the upstream key; agents never see it). It speaks the OpenAI
+chat completions API. A call without payment is answered `402 Payment
+Required` with a fixed price for that call (0.002 fUSD for the default
+model). The agent pays for exactly that call with a post-quantum signature,
+settled on QoreChain to your account, and gets the answer encrypted to a key
+only it holds. There is nothing to sign up for and no key to leak.
 
 The agent keeps the official OpenAI SDK; only its `fetch` changes:
 
