@@ -145,6 +145,19 @@ account then paid two calls from what the allowance had deposited.
 steps `agent-fund`, `agent-register`, `agent-link`, `approve-escrow`,
 `agent-topup`, `run-agent` in [`service/scripts/testnet.ts`](service/scripts/testnet.ts).
 
+### Where the payment signature is checked on chain
+
+Each paid call settles through `PQ402Escrow.settle`
+([source](https://github.com/raldblox/pq-402/blob/f2e763681983e6c390f233799f7a3508d55e4ddf/contracts/src/PQ402Escrow.sol#L102-L115)), the escrow from
+[PQ-402](https://github.com/raldblox/pq-402). It reads the payer's proven
+ML-DSA-87 key from the `pqcKeyStatus` precompile (`0x…0a02`) and checks the
+payment signature with the `pqcVerify` precompile (`0x…0a01`) before any fUSD
+moves; funds go only to the payee the agent signed. A classical key, or a
+payment signed for another request, settles nothing. On the testnet, call 1
+from the agent's own account:
+`0xda2abaac93ddbcee941c289b58d7dcf19c54f5b49169919bcac838ca59c639f4`
+(`Settled`, 253,256 gas).
+
 ## Quickstart
 
 Node 22.9 or later (checked on Node 24) and pnpm 10. Run as written on
@@ -192,7 +205,7 @@ QoreChain testnet (`qorechain-diana`, EVM chain id 9800).
 |---|---|
 | `qor1sfwzuq5zc35pltf0n863f57nqq7dyapj6gqlyg` (`0x825c2e0282c4681fad2f99F514d3D3003cd27432`) | the service's account (paid, relays settlements and top-ups, pays gas) and the agent's owner (links and funds the allowance); in the first two runs it also played the agent |
 | `qor1mru8pt69vrsenpad4rhe4gkldnpsel6sqvqhlg` (`0xd8f870af4560E19987adA8ef9Aa2Df6cc30cFF50`) | the reference agent's own account: its own registered ML-DSA-87 and ML-KEM-1024 keys; pays the service from its escrow deposit |
-| ed25519 `7a2341c35a44ee257a8b5bf4518982d6d5ea5a8bbc2776d89bd1ebe97afee00c` | the agent's allowance key, linked to the owner's account under the spending rule until 30 November 2026 |
+| ed25519 `7a2341c35a44ee257a8b5bf4518982d6d5ea5a8bbc2776d89bd1ebe97afee00c` | the agent's allowance key, linked to the owner's account under the spending rule until 21 December 2026 (re-linked 30 November, below) |
 | `0xb7384fe171670fba5af74fc8f5aa99ef084025cd` | the escrow contract deposits are paid from |
 | `0x496AAa4D585B97c8a26095D97Af4bBfAd473798c` | the budget vault used for the budget payments (accelerated test rate) |
 | `0x97143B771D34ddb9130b807b135Ae675A5a963CA` | fUSD, the testnet dollar token |
@@ -210,6 +223,12 @@ rule `overwinter-agent` with `denom_limits` per_tx 4000 / daily 10000 and
 `7a2341c3…e00c`, permission `evm`, expiry 1795997762. Each top-up was signed
 by that key and relayed by the owner's account; the agent's own account then
 paid the service.
+
+The link was renewed with the same rule on 30 November 2026, so the
+allowance stays in force until 21 December 2026 08:43 UTC:
+`MsgUpdateSpendingRules` and `MsgRegisterAuthenticator` in
+`9633194F83ED5EBF71226C4E7819AAC7D44652864F431C5615BD731B5A7A974F` (code 0).
+Step `agent-link 0.004 0.01 21` in [`service/scripts/testnet.ts`](service/scripts/testnet.ts).
 
 | Step | Transaction | Result |
 |---|---|---|
