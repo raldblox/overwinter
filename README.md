@@ -16,6 +16,8 @@ agent ──► Overwinter (your server) ──► your model, or an upstream AP
 
 ![Overwinter: the claim beside a recorded testnet run](docs/cover.png)
 
+**Demo video (1:48): <https://youtu.be/-83VMIWtyQ4>**: the service running locally, a paid call settled on the testnet, and a spend refused by the chain.
+
 **Documentation: <https://overwinter-henna.vercel.app>**: a quickstart that runs
 on your machine in under 5 minutes with no funds, guides, concepts, the API
 reference and the recorded testnet runs.
